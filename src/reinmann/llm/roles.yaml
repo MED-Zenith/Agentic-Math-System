@@ -1,0 +1,100 @@
+# Rol -> model atamalari.
+#
+# KOD TABANINDA MODEL ADI SABIT YAZILMAZ. Model degistirmek buradaki
+# slot degistirmektir; kod degismez.
+#
+# DIKKAT: tek slot birden fazla role atanabilir. Bu BILINCLI secimdir ve
+# docs/20 bolum 13'e gore "zayif bagimsizlik" olarak raporlanir. Gercek
+# bagimsizlik modelden degil DOGRULANABILIR YUZEYden gelir; `surfaces`
+# alani bu yuzden vardir.
+
+defaults:
+  temperature: 0.2
+  top_p: 1.0
+  num_predict: 700          # token butcesi (spec/llm_contract.json)
+
+schema_files: src/reinmann/agents/schemas/
+
+roles:
+
+  # --- Matematiksel cekirdek -------------------------------------------
+  R:MATHEMATICIAN:
+    slot: math-v3
+    temperature: 0.2
+    top_p: 1.0
+    num_predict: 900
+    schema: proof_attempt
+    prompt: src/reinmann/prompts/roles/mathematician.en.md
+    surfaces: [A:UNJUSTIFIED_STEP, A:CONTEXT_LEAK, A:INDEPENDENT_REDUCTION]
+
+  R:PROOF_ENGINEER:
+    slot: math-v3
+    temperature: 0.1          # Lean kodunda belirlilik ister
+    top_p: 0.95
+    num_predict: 500
+    schema: lean_package
+    prompt: src/reinmann/prompts/roles/proof_engineer.en.md
+    surfaces: [A:SCOPE_MISMATCH, A:TYPE_MISMATCH, A:HYPOTHESIS_UNMET]
+
+  R:ADVERSARY:
+    slot: math-v3
+    temperature: 0.7          # cesitlilik icin yuksek varyans
+    top_p: 0.95
+    num_predict: 700
+    schema: attack_report
+    prompt: src/reinmann/prompts/roles/adversary.en.md
+    surfaces: [A:COUNTEREXAMPLE_CERTIFIED, A:BOUNDARY_CASE, A:EQUIVALENCE_TEST]
+
+  # --- Epistemik denetim ------------------------------------------------
+  R:SKEPTIC:
+    slot: math-v3
+    temperature: 0.3
+    num_predict: 600
+    schema: skeptic_review
+    prompt: src/reinmann/prompts/roles/skeptic.en.md
+    surfaces: [A:ASSUMPTION_DEPENDENCY, A:INDEPENDENT_REBUILD]
+
+  R:VERIFIER:
+    slot: math-v3
+    temperature: 0.3
+    num_predict: 1200         # en uzun cikti: paket
+    schema: verifier_package
+    prompt: src/reinmann/prompts/roles/verifier.en.md
+    surfaces: [A:STRATEGY_ATTACK, A:LIBRARY_CONFLICT, A:INDEPENDENT_REBUILD]
+
+  # --- Kesif ve formulasyon ---------------------------------------------
+  R:HYPOTHESIS_GENERATOR:
+    slot: math-v3
+    temperature: 0.6          # cesitlilik: farkli hipotez uretmek icin
+    num_predict: 700
+    schema: hypothesis
+    prompt: src/reinmann/prompts/roles/hypothesis_generator.en.md
+    surfaces: [A:INDEPENDENT_REDUCTION]
+
+  R:RESEARCHER:
+    slot: math-v3
+    temperature: 0.5
+    num_predict: 800
+    schema: research_report
+    prompt: src/reinmann/prompts/roles/researcher.en.md
+    surfaces: [A:INDEPENDENT_REBUILD]
+
+  R:LIBRARY_CURATOR:
+    slot: math-v3
+    temperature: 0.3
+    num_predict: 700
+    schema: failure_pattern
+    prompt: src/reinmann/prompts/roles/library_curator.en.md
+    surfaces: [A:ASSUMPTION_DEPENDENCY]
+
+  R:REPORTER:
+    slot: math-v3
+    temperature: 0.2
+    num_predict: 900
+    schema: research_report
+    prompt: src/reinmann/prompts/roles/reporter.en.md
+    surfaces: []
+
+# DIKKAT: R:EXPERIMENTALIST burada YOK. Deneyselci model kullanmaz
+# (sympy/mpmath/Arb — CPU). Buna ragmen token butcesi spec'te tanimlidir,
+# cunku ileride ozetleme icin kullanilabilir.

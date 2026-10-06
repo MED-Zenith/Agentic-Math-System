@@ -1,0 +1,54 @@
+{
+  "$schema_dialect": "minimal (src/reinmann/core/schema.py)",
+  "$source": "tools/make_schemas.py — elle yazilmadi",
+  "type": "object",
+  "required": [
+    "type",
+    "target_id",
+    "statement",
+    "lean_code"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "lean_package"
+      ]
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "statement": {
+      "type": "string"
+    },
+    "lean_code": {
+      "type": "string"
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "axioms_used": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "kernel_status": {
+      "type": "string",
+      "enum": [
+        "unchecked",
+        "failed",
+        "passed"
+      ]
+    },
+    "compile_error": {
+      "type": "string"
+    },
+    "repair_note": {
+      "type": "string"
+    }
+  }
+}

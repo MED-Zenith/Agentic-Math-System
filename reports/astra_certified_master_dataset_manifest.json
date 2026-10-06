@@ -1,0 +1,11 @@
+{
+  "dataset_name": "reinmann_eye_sharp_master",
+  "target_model": "EYE-SharpV1 Pro (Qwen/Qwen3.8-27B)",
+  "total_samples": 1401,
+  "r2_r3_olympiad_reasoning_samples": 834,
+  "r4_rh_curriculum_samples": 567,
+  "epistemic_standards": "GPT-6 Astra Certified (Status, Assumptions, Normalization, Verification)",
+  "boxed_tag_retention_rate": 1.0,
+  "think_tag_retention_rate": 1.0,
+  "file_size_mb": 18.19
+}

@@ -1,0 +1,159 @@
+{
+  "$schema_dialect": "minimal (src/reinmann/core/schema.py)",
+  "$source": "tools/make_schemas.py — elle yazilmadi",
+  "type": "object",
+  "required": [
+    "type",
+    "finding",
+    "basis"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "research_report"
+      ]
+    },
+    "finding": {
+      "type": "string"
+    },
+    "basis": {
+      "type": "string"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "related_to": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "new_direction": {
+      "type": "string"
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "uncertainties": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "known_failures": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "experiment_suggestion": {
+      "type": "string"
+    },
+    "progress": {
+      "type": "object",
+      "properties": {
+        "solved": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "blocked_on": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "node",
+              "waiting_for",
+              "downstream_count"
+            ],
+            "properties": {
+              "node": {
+                "type": "string"
+              },
+              "waiting_for": {
+                "type": "string"
+              },
+              "downstream_count": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "stagnant_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "duplicate_candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "agents",
+              "target",
+              "fingerprint",
+              "unique_nodes"
+            ],
+            "properties": {
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "target": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "unique_nodes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "root_cause": {
+          "type": "object",
+          "required": [
+            "node",
+            "affected",
+            "assumption"
+          ],
+          "properties": {
+            "node": {
+              "type": "string"
+            },
+            "affected": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "assumption": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

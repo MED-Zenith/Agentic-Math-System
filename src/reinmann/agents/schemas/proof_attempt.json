@@ -1,0 +1,73 @@
+{
+  "$schema_dialect": "minimal (src/reinmann/core/schema.py)",
+  "$source": "tools/make_schemas.py — elle yazilmadi",
+  "type": "object",
+  "required": [
+    "type",
+    "role",
+    "claim",
+    "assumptions",
+    "steps"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "proof_attempt"
+      ]
+    },
+    "role": {
+      "type": "string"
+    },
+    "claim": {
+      "type": "string"
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "n",
+          "text",
+          "justification",
+          "uses"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "justification": {
+            "type": "string"
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "open_problem": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "open_problems": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next_action": {
+      "type": "string"
+    }
+  }
+}

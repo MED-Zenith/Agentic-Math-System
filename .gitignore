@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Model agirliklari ve onbellek (MANIFEST.yaml ve MODEL_CARD.md girer)   [INV-13]
+models/local/**/model*.safetensors
+models/local/**/*.gguf
+models/local/**/*.bin
+models/local/**/tokenizer.json
+models/cache/
+
+# Calisma zamani verisi
+data/eventlog/
+data/graph/
+data/artifacts/
+data/lean_cache/
+var/
+*.log
+
+# Ortam
+.env
+.env.*
+!.env.example
+
+# Kaggle kimlik bilgileri (ASLA commit edilmez)      [INV-13: provenance]
+.kaggle/
+access_token
+kaggle.json
+*.ipynb_checkpoints/
+
+# Ince ayar artefaktlari (agirliklar buyuk, git'te tutulmaz)
+data/finetune/
+data/datasets/
+
+# Editor
+.vscode/
+.idea/
+
+# Kimlik Bilgileri Klasoru (API Keys / Credentials)
+credentials/

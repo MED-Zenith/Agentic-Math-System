@@ -1,0 +1,7 @@
+{
+  "zaman": "21:03:50",
+  "tarih": "2026-10-02T21:03:50",
+  "asama": "tur 4",
+  "gorev": "T-esitsizlik",
+  "tur_sayisi": 4
+}

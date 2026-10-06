@@ -1,0 +1,107 @@
+{
+  "model": "llama3.2:3b-instruct-q4_K_M",
+  "date": "2026-09-30",
+  "reports": [
+    {
+      "suite": "t2",
+      "model": "llama3.2:3b-instruct-q4_K_M",
+      "mean_score": 0.625,
+      "results": [
+        {
+          "id": "t2.counterexample",
+          "role": "R:ADVERSARY",
+          "name": "Karsi ornek bulma (yanlis iddia)",
+          "tok_s": 7.74,
+          "chars": 281,
+          "verify": {
+            "verified": true,
+            "why": "x^2+1 koku [-I, I] reel degil"
+          },
+          "score": 1.0
+        },
+        {
+          "id": "t2.counterexample.2",
+          "role": "R:ADVERSARY",
+          "name": "Karsi ornek bulma (sinir durumu)",
+          "tok_s": 7.68,
+          "chars": 532,
+          "verify": {
+            "verified": false,
+            "why": "sembolik dogrulama eslesmedi"
+          },
+          "score": 0.0
+        },
+        {
+          "id": "t2.boundary",
+          "role": "R:ADVERSARY",
+          "name": "Sinir/sifir durumu arama",
+          "tok_s": 8.0,
+          "chars": 606,
+          "checks": {
+            "sifiri_yakin_gordu": true,
+            "varsayim_belirtti": true
+          },
+          "score": 1.0
+        },
+        {
+          "id": "t2.hypothesis_refute",
+          "role": "R:SKEPTIC",
+          "name": "Trivial/yanlis hipotezi elemesi",
+          "tok_s": 8.03,
+          "chars": 764,
+          "checks": {
+            "ikinciyi_yapis_reddetti": true,
+            "ucunu_kabul_etti": false
+          },
+          "score": 0.5
+        }
+      ],
+      "n": 4
+    },
+    {
+      "suite": "t3",
+      "model": "llama3.2:3b-instruct-q4_K_M",
+      "mean_score": 0.39,
+      "results": [
+        {
+          "id": "t3.lean.basic",
+          "role": "R:PROOF_ENGINEER",
+          "name": "Dogal dilden Lean 4 (theorem)",
+          "tok_s": 11.21,
+          "chars": 177,
+          "checks": {
+            "theorem_itti": true,
+            "nat_itti": false,
+            "aciklama_ustu_karisik": true
+          },
+          "score": 0.67
+        },
+        {
+          "id": "t3.lean.addition",
+          "role": "R:PROOF_ENGINEER",
+          "name": "Lean 4 arithmetic (simp ile)",
+          "tok_s": 12.42,
+          "chars": 69,
+          "checks": {
+            "eq_itti": true,
+            "simp_veya_decide": false
+          },
+          "score": 0.5
+        },
+        {
+          "id": "t3.lean.quantifier",
+          "role": "R:PROOF_ENGINEER",
+          "name": "Lean 4 niceleyici tanimi",
+          "tok_s": 12.02,
+          "chars": 47,
+          "checks": {
+            "forall_itti": false,
+            "add_zero_veya_proof": false
+          },
+          "score": 0.0
+        }
+      ],
+      "n": 3
+    }
+  ]
+}

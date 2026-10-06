@@ -1,0 +1,52 @@
+{
+  "sure_dk": 3,
+  "toplam_sn": 749.6,
+  "tur_sayisi": 1,
+  "mat_basari": 1,
+  "adv_basari": 1,
+  "kernel": {
+    "runs": 1,
+    "passed": 1,
+    "refuted": 0,
+    "undecided": 0,
+    "by_reason": {},
+    "kernel_check_rate": 1.0,
+    "_not": "undecided = cekirdek karar veremedi (arac hatasi). Bunlar ne kanit ne ret sayilir."
+  },
+  "dugum": 4,
+  "olum_mektubu": 1,
+  "durumlar": {
+    "CAN-C01#K01": "S:KERNEL_CHECKED",
+    "N-0001#S1": "S:PROPOSED",
+    "N-0001#S2": "S:PROPOSED",
+    "n^2 + 3n + 2 = (n+1)(n+2)": "S:OPEN"
+  },
+  "turlar": [
+    {
+      "tur": 1,
+      "gorev": "T-polinom",
+      "baslangic": "09:37:25",
+      "mat_ok": true,
+      "mat_status": "OK",
+      "mat_olay": 4,
+      "mat_sn": 562.8,
+      "mat_tok_s": 6.38,
+      "adv_ok": true,
+      "adv_status": "OK",
+      "adv_olay": 2,
+      "adv_sn": 60.0,
+      "dugum": 4,
+      "olum": 1,
+      "kernel": {
+        "runs": 1,
+        "passed": 1,
+        "refuted": 0,
+        "undecided": 0,
+        "by_reason": {},
+        "kernel_check_rate": 1.0,
+        "_not": "undecided = cekirdek karar veremedi (arac hatasi). Bunlar ne kanit ne ret sayilir."
+      },
+      "tur_sn": 741.8
+    }
+  ]
+}

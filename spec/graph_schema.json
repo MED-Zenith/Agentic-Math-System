@@ -1,0 +1,53 @@
+{
+  "version": "1.0.0",
+  "store": "Neo4j (veya PostgreSQL + AGE)",
+  "write_model": "Event-sourced. Graph bir materialized view'dir; tek dogruluk kaynagi event log'dur.",
+  "node_types": [
+    { "id": "N:PROBLEM",           "tr": "Ust problem (orn. RIEMANN).", "payload": ["statement", "formal_statement", "difficulty", "target_horizon"] },
+    { "id": "N:CONTEXT",           "tr": "Icerik-adresli kuram anlik goruntusu. Her iddia buna baglanir.", "payload": ["theory", "axioms", "definitions", "notation", "library_refs", "context_hash"] },
+    { "id": "N:CLAIM",             "tr": "Matematiksel iddia. kind alani: hypothesis|lemma|theorem|equivalence|definition|conjecture.", "payload": ["kind", "statement", "statement_latex", "kind_domain"] },
+    { "id": "N:PROOF",             "tr": "Bir iddiaya yonelik ispat denemesi paketi (versiyonlanir).", "payload": ["strategy", "target", "version", "fail_summary"] },
+    { "id": "N:PROOF_STEP",        "tr": "Tek gerekce adimi A |- B, baglama bagli.", "payload": ["premise", "conclusion", "justification", "justification_kind", "uses_theorems", "derivation"] },
+    { "id": "N:COUNTEREXAMPLE",    "tr": "Bir iddiayi bozan nesne. Sertifikasyon tasir.", "payload": ["assignment", "violated_condition", "certificate", "certificate_kind"] },
+    { "id": "N:THEOREM_USE",       "tr": "Disaridan kullanilan bilinen sonuc; kaynak + guven katmani zorunlu.", "payload": ["statement", "source_ref", "trust_tier", "hypotheses", "exact_match_level"] },
+    { "id": "N:EXPERIMENT",        "tr": "Deneyselci ciktisi. Kanit degildir.", "payload": ["method", "domain", "parameters", "seed", "observations", "limitations", "artifact_ref"] },
+    { "id": "N:SOURCE",            "tr": "Erisilen kaynak. T0 guvenli / T1 denetlenmis / T2 karantina.", "payload": ["uri", "tier", "retrieved_at", "content_hash", "license"] },
+    { "id": "N:ATTACK",            "tr": "Tek bir saldiri denemesi; sinif ve kapsam kaydi ile.", "payload": ["attack_class", "target", "scope", "outcome", "surface", "surface_kind"] },
+    { "id": "N:FAILURE",           "tr": "Basarisiz yolun nedeni. Silinmez, ogreti uretir.", "payload": ["approach", "failed_at", "root_cause", "missing_assumption", "pattern_ref"] },
+    { "id": "N:REFUTATION",        "tr": "'P yanlis'tir' iddiasi. Kaniti N:COUNTEREXAMPLE veya kernel sonucudur.", "payload": ["target", "argument", "evidence_ref"] },
+    { "id": "N:ARTIFACT",          "tr": "Makine ciktisi: Lean paketi, elaborator raporu, log, script, sertifika.", "payload": ["kind", "uri", "hash", "toolchain"] },
+    { "id": "N:LIBRARY_ENTRY",     "tr": "Tekrar kullanim icin promotion edilmis, cekirdek onayli lemma/teorem.", "payload": ["entry_name", "depends_on_entries", "reuse_count"] },
+    { "id": "N:RESEARCH_DIRECTION","tr": "Yeni arastirma noktasi (Kim Deneyselci/Verifier uretirse de yazilabilir).", "payload": ["rationale", "source_claim", "next_question"] },
+    { "id": "N:FAILURE_PATTERN",   "tr": "Kuratörün cikardigi, birden fazla olaydan genellenen ders.", "payload": ["pattern", "instances", "detector", "prevention_check"] }
+  ],
+  "edge_types": [
+    { "id": "X:DERIVES_FROM",     "tr": "Adim onu destekleyen ifadeden tureti.",            "justification": true,  "participates_in_dag": true,  "propagates_invalidation": false },
+    { "id": "X:REQUIRES",         "tr": "Kosulsuz bagimlilik. Bir dayanak curutulurse yayilir.", "justification": true, "participates_in_dag": true,  "propagates_invalidation": true  },
+    { "id": "X:ASSUMES",          "tr": "Kosullu varsayim. Yaymaz; hicbir suphesiz 'eller' olamaz.", "justification": true, "participates_in_dag": true, "propagates_invalidation": false },
+    { "id": "X:REFUTES",          "tr": "Kanit niteligi tasiyan curutme. evidence_ref zorunlu.",   "justification": true,  "participates_in_dag": false, "propagates_invalidation": false },
+    { "id": "X:ATTACKS",          "tr": "Saldiri -> hedef.",                                "justification": false, "participates_in_dag": false, "propagates_invalidation": false },
+    { "id": "X:RESPONDS_TO",      "tr": "Bir acik/duzeltme bir saldiriya yanit.",             "justification": false, "participates_in_dag": false, "propagates_invalidation": false },
+    { "id": "X:SUPERSEDES",       "tr": "Yeni surum eskisini degistirir.",                   "justification": false, "participates_in_dag": false, "propagates_invalidation": false },
+    { "id": "X:FORMALIZED_AS",    "tr": "Dogal dil iddiasi -> bicimsel paket.",               "justification": false, "participates_in_dag": false, "propagates_invalidation": false },
+    { "id": "X:INVALIDATES",      "tr": "Curutme sonucu turetilen gecersiz kilma (hizli sorgu icin saklanir, kaynak X:REQUIRES'tir).", "justification": false, "participates_in_dag": false, "propagates_invalidation": false },
+    { "id": "X:APPLIES",          "tr": "N:PROOF_STEP -> N:THEOREM_USE uygulamasi.",         "justification": true,  "participates_in_dag": true,  "propagates_invalidation": false }
+  ],
+  "demoted_edges": {
+    "note": "Asagidaki iliskiler KENAR DEGIL, KENDI IDDIASI OLAN bir N:CLAIM dugumune donusturuldu. Kenar olarak tutulmalari, gerekcesiz bir iddiayi veri modeli seviyesinde dogru kilar.",
+    "EQUIVALENT_TO": "N:CLAIM(kind=equivalence) + cift yonlu X:DERIVES_FROM",
+    "SUPPORTS": "N:CLAIM(kind=conjecture) + X:REQUIRES",
+    "CONTRADICTS": "N:CLAIM + X:REFUTES (sertifika zorunlu)",
+    "GENERALIZES": "N:CLAIM + X:DERIVES_FROM",
+    "SPECIALIZES": "N:CLAIM + X:DERIVES_FROM",
+    "DISPROVES": "X:REFUTES"
+  },
+  "dag_policy": {
+    "scope": "Yalnizca justification=true kenarlari kapsayan alt cizge.",
+    "enforcement": {
+      "local_at_publish": "Her yeni N:PROOF_STEP icin baglam denetimi: sembol cozumleme, tip/niceleyici denetimi, kullanim kapsami denetimi. Yazma yolunda.",
+      "global_async": "PROOF_AUDITOR periyodik olarak tum justification alt cizgesinde dongu taramasi yapar ve E:CircularReasoningDetected uretir. Global kisiit yazma yolunda calistirilmaz (olceklenmez)."
+    },
+    "false_positive_rule": "Ham dongu otomatik hata degildir. Yalnizca 'gerekce dongusu' hata sayilir. Yapisal turev (P(n) -> P(n-1) -> P(0)) bir N:INDUCTION_SCHEMA dugumu ile temsil edilir ve gerekce DAG'inda kirilmaz; ancak indirgeme bileseninin kapsami (well-founded olma) ayrica denetlenir.",
+    "induction_node": "N:PROOF + justification_kind=structural_induction + measure alani zorunlu"
+  }
+}
