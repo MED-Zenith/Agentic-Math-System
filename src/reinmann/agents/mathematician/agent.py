@@ -94,3 +94,33 @@ class Mathematician:
                 "params": {"lower": lower, "upper": upper},
             },
         )
+
+    def request_zero_inventory(
+        self,
+        lower: float,
+        upper: float,
+        sigma_lo: str = "2/5",
+        sigma_hi: str = "3/5",
+        panel_height: float = 1.0,
+    ) -> Event:
+        """
+        Faz 1 boru hattı: Deneyselci'den [lower, upper] t-aralığında sertifikalı kök
+        sayımı (argüman prensibi şerit envanteri) + kritik doğru işaret taraması ister.
+        Sayıyı taslakta varsaymaz; yalnızca sertifikalı kâhin üretir ve hash'lenir.
+        """
+        return Event(
+            event_type=EventType.EXPERIMENT_REQUESTED,
+            emitter=self.role_id,
+            payload={
+                "caller": self.role_id,
+                "task_type": "certified_zero_count",
+                "expression": f"strip_inventory(sigma in [{sigma_lo}, {sigma_hi}], t in [{lower}, {upper}])",
+                "params": {
+                    "a": lower,
+                    "b": upper,
+                    "sigma_lo": sigma_lo,
+                    "sigma_hi": sigma_hi,
+                    "panel_height": panel_height,
+                },
+            },
+        )

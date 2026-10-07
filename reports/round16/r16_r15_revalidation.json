@@ -1,0 +1,666 @@
+{
+  "finding": "every R15 certificate re-executed under the R16-fixed winding engine; all values identical — the R15 results were never exposed to the reverse-side degeneracy (narrow rectangles, height <= 0.08)",
+  "point_signs": {
+    "grid": [
+      {
+        "t_exact": "140101/20",
+        "t_decimal": "7005.0500000000",
+        "value_lower": "-7.0764434840e-03",
+        "value_upper": "-7.0764434840e-03",
+        "radius_display": "2.283e-54",
+        "certified_sign": -1
+      },
+      {
+        "t_exact": "1401013/200",
+        "t_decimal": "7005.0650000000",
+        "value_lower": "8.3600360825e-04",
+        "value_upper": "8.3600360825e-04",
+        "radius_display": "2.337e-54",
+        "certified_sign": 1
+      },
+      {
+        "t_exact": "175127/25",
+        "t_decimal": "7005.0800000000",
+        "value_lower": "3.9289628761e-03",
+        "value_upper": "3.9289628761e-03",
+        "radius_display": "2.387e-54",
+        "certified_sign": 1
+      },
+      {
+        "t_exact": "700509/100",
+        "t_decimal": "7005.0900000000",
+        "value_lower": "3.2214426091e-03",
+        "value_upper": "3.2214426091e-03",
+        "radius_display": "2.419e-54",
+        "certified_sign": 1
+      },
+      {
+        "t_exact": "70051/10",
+        "t_decimal": "7005.1000000000",
+        "value_lower": "2.3742473603e-04",
+        "value_upper": "2.3742473603e-04",
+        "radius_display": "2.445e-54",
+        "certified_sign": 1
+      },
+      {
+        "t_exact": "700511/100",
+        "t_decimal": "7005.1100000000",
+        "value_lower": "-5.0724837379e-03",
+        "value_upper": "-5.0724837379e-03",
+        "radius_display": "2.477e-54",
+        "certified_sign": -1
+      }
+    ],
+    "new_signs": [
+      -1,
+      1,
+      1,
+      1,
+      1,
+      -1
+    ],
+    "r15_signs": [
+      -1,
+      1,
+      1,
+      1,
+      1,
+      -1
+    ],
+    "match": true
+  },
+  "winding_certificates": {
+    "control_zero_free_14.120_14.130": {
+      "engine": "FLINT_ARB_WINDING",
+      "precision_bits": 200,
+      "rectangle": {
+        "sigma_lo": "2/5",
+        "sigma_hi": "3/5",
+        "a": "353/25",
+        "b": "1413/100"
+      },
+      "argument_change_enclosure": [
+        -3.276000926547007e-06,
+        3.2760009283233638e-06
+      ],
+      "enclosure_width_rad": 6.552001854870371e-06,
+      "winding_number": 0,
+      "sides": [
+        {
+          "side": "H",
+          "arg_change_lo": 2.832581416072162,
+          "arg_change_hi": 2.8325840320729867
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.09499388412822478,
+          "arg_change_hi": 0.09499393212822742
+        },
+        {
+          "side": "H",
+          "arg_change_lo": -3.0306713129144676,
+          "arg_change_hi": -3.030667472913455
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.1030927367131542,
+          "arg_change_hi": 0.10309278471316886
+        }
+      ],
+      "pieces": 1088,
+      "max_subdivision_depth": 11,
+      "zeta_evaluations": 65030,
+      "artifact_hash": "efde28c21f8e2626a58b31ba5b581e58c2501d13e1ce628561c2c5a528135f32"
+    },
+    "control_single_zero_14.134_14.135": {
+      "engine": "FLINT_ARB_WINDING",
+      "precision_bits": 200,
+      "rectangle": {
+        "sigma_lo": "2/5",
+        "sigma_hi": "3/5",
+        "a": "7067/500",
+        "b": "2827/200"
+      },
+      "argument_change_enclosure": [
+        6.283179013178189,
+        6.283191601180983
+      ],
+      "enclosure_width_rad": 1.2588002793911812e-05,
+      "winding_number": 1,
+      "sides": [
+        {
+          "side": "H",
+          "arg_change_lo": 3.1106436758469016,
+          "arg_change_hi": 3.1106494358481998
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.009600476892285907,
+          "arg_change_hi": 0.009600488892287514
+        },
+        {
+          "side": "H",
+          "arg_change_lo": 3.1525238256798565,
+          "arg_change_hi": 3.1525306296813476
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.01041103475914562,
+          "arg_change_hi": 0.010411046759147726
+        }
+      ],
+      "pieces": 2094,
+      "max_subdivision_depth": 15,
+      "zeta_evaluations": 69222,
+      "artifact_hash": "9e94f81585d037d017d7162fb9fb0e6a82c91ff81f9a8df77dbe015fc77e60a9"
+    },
+    "lehmer_left_half": {
+      "engine": "FLINT_ARB_WINDING",
+      "precision_bits": 200,
+      "rectangle": {
+        "sigma_lo": "2/5",
+        "sigma_hi": "3/5",
+        "a": "1401007/200",
+        "b": "175127/25"
+      },
+      "argument_change_enclosure": [
+        6.283110535153265,
+        6.283260079205908
+      ],
+      "enclosure_width_rad": 0.0001495440526433356,
+      "winding_number": 1,
+      "sides": [
+        {
+          "side": "H",
+          "arg_change_lo": 4.39911667018877,
+          "arg_change_hi": 4.399155958201026
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.6721990897630428,
+          "arg_change_hi": 0.6722014537639784
+        },
+        {
+          "side": "H",
+          "arg_change_lo": 0.2238530624382819,
+          "arg_change_hi": 0.22395788247690068
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.9879417127631709,
+          "arg_change_hi": 0.9879447847640024
+        }
+      ],
+      "pieces": 24920,
+      "max_subdivision_depth": 15,
+      "zeta_evaluations": 119066,
+      "artifact_hash": "f263f7e26e9d1073da30948a87680f9b5aabd32ac490a4d7c34f7183d1371f86"
+    },
+    "lehmer_right_half": {
+      "engine": "FLINT_ARB_WINDING",
+      "precision_bits": 200,
+      "rectangle": {
+        "sigma_lo": "2/5",
+        "sigma_hi": "3/5",
+        "a": "175127/25",
+        "b": "1401023/200"
+      },
+      "argument_change_enclosure": [
+        6.28309980115013,
+        6.283270813209041
+      ],
+      "enclosure_width_rad": 0.00017101205891112414,
+      "winding_number": 1,
+      "sides": [
+        {
+          "side": "H",
+          "arg_change_lo": -0.22395788247690068,
+          "arg_change_hi": -0.2238530624382819
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.5426902999327228,
+          "arg_change_hi": 0.5426918359331616
+        },
+        {
+          "side": "H",
+          "arg_change_lo": 5.176099780906882,
+          "arg_change_hi": 5.17616136492547
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.7882676027874262,
+          "arg_change_hi": 0.7882706747886918
+        }
+      ],
+      "pieces": 28498,
+      "max_subdivision_depth": 15,
+      "zeta_evaluations": 176066,
+      "artifact_hash": "8a336fc6ba67631b99d8e05c716d1bc796e2d87127c527fe8b668d92e8bd2365"
+    },
+    "lehmer_total": {
+      "engine": "FLINT_ARB_WINDING",
+      "precision_bits": 200,
+      "rectangle": {
+        "sigma_lo": "2/5",
+        "sigma_hi": "3/5",
+        "a": "1401007/200",
+        "b": "1401023/200"
+      },
+      "argument_change_enclosure": [
+        12.5663155703422,
+        12.566425658376145
+      ],
+      "enclosure_width_rad": 0.00011008803394574329,
+      "winding_number": 2,
+      "sides": [
+        {
+          "side": "H",
+          "arg_change_lo": 4.39911667018877,
+          "arg_change_hi": 4.399155958201026
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 1.2148898036959213,
+          "arg_change_hi": 1.2148928756969841
+        },
+        {
+          "side": "H",
+          "arg_change_lo": 5.176099780906882,
+          "arg_change_hi": 5.17616136492547
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 1.7762093155506258,
+          "arg_change_hi": 1.7762154595526656
+        }
+      ],
+      "pieces": 18344,
+      "max_subdivision_depth": 14,
+      "zeta_evaluations": 212758,
+      "artifact_hash": "5870e870a24ebf4433f819a2f934d12852a712526151c0f2f807775a0e526cde"
+    }
+  },
+  "winding_match_r15": {
+    "control_zero_free_14.120_14.130": true,
+    "control_single_zero_14.134_14.135": true,
+    "lehmer_left_half": true,
+    "lehmer_right_half": true,
+    "lehmer_total": true
+  },
+  "gap": {
+    "zero_1_locus": {
+      "zero_locus_exact": [
+        "23505090559879/3355443200",
+        "11752545279941/1677721600"
+      ],
+      "zero_locus_decimal": [
+        "7005.0628661748769",
+        "7005.0628661757710"
+      ],
+      "locus_width": 8.940696716308593e-10,
+      "Z_sign_left": -1,
+      "Z_sign_right": 1,
+      "bisection_levels": [
+        {
+          "m_exact": "2802023/400",
+          "m_decimal": "7005.0574999999999",
+          "Z_sign": -1,
+          "Z_value_lower": "-2.5298262271e-03",
+          "Z_value_upper": "-2.5298262271e-03"
+        },
+        {
+          "m_exact": "5604049/800",
+          "m_decimal": "7005.0612499999997",
+          "Z_sign": -1,
+          "Z_value_lower": "-6.9777947488e-04",
+          "Z_value_upper": "-6.9777947488e-04"
+        },
+        {
+          "m_exact": "11208101/1600",
+          "m_decimal": "7005.0631249999997",
+          "Z_sign": 1,
+          "Z_value_lower": "1.0658427245e-04",
+          "Z_value_upper": "1.0658427245e-04"
+        },
+        {
+          "m_exact": "22416199/3200",
+          "m_decimal": "7005.0621874999997",
+          "Z_sign": -1,
+          "Z_value_lower": "-2.8625309620e-04",
+          "Z_value_upper": "-2.8625309620e-04"
+        },
+        {
+          "m_exact": "44832401/6400",
+          "m_decimal": "7005.0626562500001",
+          "Z_sign": -1,
+          "Z_value_lower": "-8.7495335449e-05",
+          "Z_value_upper": "-8.7495335449e-05"
+        },
+        {
+          "m_exact": "17932961/2560",
+          "m_decimal": "7005.0628906250004",
+          "Z_sign": 1,
+          "Z_value_lower": "1.0129605778e-05",
+          "Z_value_upper": "1.0129605778e-05"
+        },
+        {
+          "m_exact": "179329607/25600",
+          "m_decimal": "7005.0627734375003",
+          "Z_sign": -1,
+          "Z_value_lower": "-3.8536626511e-05",
+          "Z_value_upper": "-3.8536626511e-05"
+        },
+        {
+          "m_exact": "358659217/51200",
+          "m_decimal": "7005.0628320312499",
+          "Z_sign": -1,
+          "Z_value_lower": "-1.4166945034e-05",
+          "Z_value_upper": "-1.4166945034e-05"
+        },
+        {
+          "m_exact": "717318437/102400",
+          "m_decimal": "7005.0628613281251",
+          "Z_sign": -1,
+          "Z_value_lower": "-2.0095275765e-06",
+          "Z_value_upper": "-2.0095275765e-06"
+        },
+        {
+          "m_exact": "1434636877/204800",
+          "m_decimal": "7005.0628759765623",
+          "Z_sign": 1,
+          "Z_value_lower": "4.0623247033e-06",
+          "Z_value_upper": "4.0623247033e-06"
+        },
+        {
+          "m_exact": "2869273751/409600",
+          "m_decimal": "7005.0628686523442",
+          "Z_sign": 1,
+          "Z_value_lower": "1.0269699529e-06",
+          "Z_value_upper": "1.0269699529e-06"
+        },
+        {
+          "m_exact": "5738547499/819200",
+          "m_decimal": "7005.0628649902346",
+          "Z_sign": -1,
+          "Z_value_lower": "-4.9113596587e-07",
+          "Z_value_upper": "-4.9113596587e-07"
+        },
+        {
+          "m_exact": "11477095001/1638400",
+          "m_decimal": "7005.0628668212894",
+          "Z_sign": 1,
+          "Z_value_lower": "2.6795270516e-07",
+          "Z_value_upper": "2.6795270516e-07"
+        },
+        {
+          "m_exact": "22954189999/3276800",
+          "m_decimal": "7005.0628659057620",
+          "Z_sign": -1,
+          "Z_value_lower": "-1.1158270246e-07",
+          "Z_value_upper": "-1.1158270246e-07"
+        },
+        {
+          "m_exact": "45908380001/6553600",
+          "m_decimal": "7005.0628663635252",
+          "Z_sign": 1,
+          "Z_value_lower": "7.8187233324e-08",
+          "Z_value_upper": "7.8187233324e-08"
+        },
+        {
+          "m_exact": "91816759999/13107200",
+          "m_decimal": "7005.0628661346436",
+          "Z_sign": -1,
+          "Z_value_lower": "-1.6697176576e-08",
+          "Z_value_upper": "-1.6697176576e-08"
+        },
+        {
+          "m_exact": "183633520001/26214400",
+          "m_decimal": "7005.0628662490844",
+          "Z_sign": 1,
+          "Z_value_lower": "3.0745167872e-08",
+          "Z_value_upper": "3.0745167872e-08"
+        },
+        {
+          "m_exact": "367267039999/52428800",
+          "m_decimal": "7005.0628661918636",
+          "Z_sign": 1,
+          "Z_value_lower": "7.0240305226e-09",
+          "Z_value_upper": "7.0240305226e-09"
+        },
+        {
+          "m_exact": "146906815999/20971520",
+          "m_decimal": "7005.0628661632536",
+          "Z_sign": -1,
+          "Z_value_lower": "-4.8365643081e-09",
+          "Z_value_upper": "-4.8365643081e-09"
+        },
+        {
+          "m_exact": "1469068159993/209715200",
+          "m_decimal": "7005.0628661775590",
+          "Z_sign": 1,
+          "Z_value_lower": "1.0937352869e-09",
+          "Z_value_upper": "1.0937352869e-09"
+        },
+        {
+          "m_exact": "2938136319983/419430400",
+          "m_decimal": "7005.0628661704068",
+          "Z_sign": -1,
+          "Z_value_lower": "-1.8714139657e-09",
+          "Z_value_upper": "-1.8714139657e-09"
+        },
+        {
+          "m_exact": "5876272639969/838860800",
+          "m_decimal": "7005.0628661739829",
+          "Z_sign": -1,
+          "Z_value_lower": "-3.8883920315e-10",
+          "Z_value_upper": "-3.8883920315e-10"
+        },
+        {
+          "m_exact": "11752545279941/1677721600",
+          "m_decimal": "7005.0628661757710",
+          "Z_sign": 1,
+          "Z_value_lower": "3.5244807594e-10",
+          "Z_value_upper": "3.5244807594e-10"
+        },
+        {
+          "m_exact": "23505090559879/3355443200",
+          "m_decimal": "7005.0628661748769",
+          "Z_sign": -1,
+          "Z_value_lower": "-1.8195555091e-11",
+          "Z_value_upper": "-1.8195555091e-11"
+        }
+      ]
+    },
+    "zero_2_locus": {
+      "zero_locus_exact": [
+        "11752608527523/1677721600",
+        "2938152131881/419430400"
+      ],
+      "zero_locus_decimal": [
+        "7005.1005646723506",
+        "7005.1005646729473"
+      ],
+      "locus_width": 5.960464477539063e-10,
+      "Z_sign_left": 1,
+      "Z_sign_right": -1,
+      "bisection_levels": [
+        {
+          "m_exact": "1401021/200",
+          "m_decimal": "7005.1049999999996",
+          "Z_sign": -1,
+          "Z_value_lower": "-2.1238061945e-03",
+          "Z_value_upper": "-2.1238061945e-03"
+        },
+        {
+          "m_exact": "2802041/400",
+          "m_decimal": "7005.1025000000000",
+          "Z_sign": -1,
+          "Z_value_lower": "-8.7012693336e-04",
+          "Z_value_upper": "-8.7012693336e-04"
+        },
+        {
+          "m_exact": "5604081/800",
+          "m_decimal": "7005.1012499999997",
+          "Z_sign": -1,
+          "Z_value_lower": "-2.9813158721e-04",
+          "Z_value_upper": "-2.9813158721e-04"
+        },
+        {
+          "m_exact": "11208161/1600",
+          "m_decimal": "7005.1006250000000",
+          "Z_sign": -1,
+          "Z_value_lower": "-2.5804387141e-05",
+          "Z_value_upper": "-2.5804387141e-05"
+        },
+        {
+          "m_exact": "22416321/3200",
+          "m_decimal": "7005.1003124999997",
+          "Z_sign": 1,
+          "Z_value_lower": "1.0694670197e-04",
+          "Z_value_upper": "1.0694670197e-04"
+        },
+        {
+          "m_exact": "44832643/6400",
+          "m_decimal": "7005.1004687499999",
+          "Z_sign": 1,
+          "Z_value_lower": "4.0855380901e-05",
+          "Z_value_upper": "4.0855380901e-05"
+        },
+        {
+          "m_exact": "89665287/12800",
+          "m_decimal": "7005.1005468750000",
+          "Z_sign": 1,
+          "Z_value_lower": "7.5965641949e-06",
+          "Z_value_upper": "7.5965641949e-06"
+        },
+        {
+          "m_exact": "7173223/1024",
+          "m_decimal": "7005.1005859375000",
+          "Z_sign": -1,
+          "Z_value_lower": "-9.0861432145e-06",
+          "Z_value_upper": "-9.0861432145e-06"
+        },
+        {
+          "m_exact": "358661149/51200",
+          "m_decimal": "7005.1005664062504",
+          "Z_sign": -1,
+          "Z_value_lower": "-7.4034762390e-07",
+          "Z_value_upper": "-7.4034762390e-07"
+        },
+        {
+          "m_exact": "717322297/102400",
+          "m_decimal": "7005.1005566406247",
+          "Z_sign": 1,
+          "Z_value_lower": "3.4292187346e-06",
+          "Z_value_upper": "3.4292187346e-06"
+        },
+        {
+          "m_exact": "286928919/40960",
+          "m_decimal": "7005.1005615234371",
+          "Z_sign": 1,
+          "Z_value_lower": "1.3447131704e-06",
+          "Z_value_upper": "1.3447131704e-06"
+        },
+        {
+          "m_exact": "2869289191/409600",
+          "m_decimal": "7005.1005639648438",
+          "Z_sign": 1,
+          "Z_value_lower": "3.0225217739e-07",
+          "Z_value_upper": "3.0225217739e-07"
+        },
+        {
+          "m_exact": "5738578383/819200",
+          "m_decimal": "7005.1005651855467",
+          "Z_sign": -1,
+          "Z_value_lower": "-2.1903037218e-07",
+          "Z_value_upper": "-2.1903037218e-07"
+        },
+        {
+          "m_exact": "2295431353/327680",
+          "m_decimal": "7005.1005645751957",
+          "Z_sign": 1,
+          "Z_value_lower": "4.1615240368e-08",
+          "Z_value_upper": "4.1615240368e-08"
+        },
+        {
+          "m_exact": "22954313531/3276800",
+          "m_decimal": "7005.1005648803712",
+          "Z_sign": -1,
+          "Z_value_lower": "-8.8706481464e-08",
+          "Z_value_upper": "-8.8706481464e-08"
+        },
+        {
+          "m_exact": "45908627061/6553600",
+          "m_decimal": "7005.1005647277834",
+          "Z_sign": -1,
+          "Z_value_lower": "-2.3545349438e-08",
+          "Z_value_upper": "-2.3545349438e-08"
+        },
+        {
+          "m_exact": "91817254121/13107200",
+          "m_decimal": "7005.1005646514895",
+          "Z_sign": 1,
+          "Z_value_lower": "9.0350132429e-09",
+          "Z_value_upper": "9.0350132429e-09"
+        },
+        {
+          "m_exact": "183634508243/26214400",
+          "m_decimal": "7005.1005646896365",
+          "Z_sign": -1,
+          "Z_value_lower": "-7.2551511530e-09",
+          "Z_value_upper": "-7.2551511530e-09"
+        },
+        {
+          "m_exact": "73453803297/10485760",
+          "m_decimal": "7005.1005646705626",
+          "Z_sign": 1,
+          "Z_value_lower": "8.8993528100e-10",
+          "Z_value_upper": "8.8993528100e-10"
+        },
+        {
+          "m_exact": "734538032971/104857600",
+          "m_decimal": "7005.1005646800995",
+          "Z_sign": -1,
+          "Z_value_lower": "-3.1826068770e-09",
+          "Z_value_upper": "-3.1826068770e-09"
+        },
+        {
+          "m_exact": "1469076065941/209715200",
+          "m_decimal": "7005.1005646753310",
+          "Z_sign": -1,
+          "Z_value_lower": "-1.1463355332e-09",
+          "Z_value_upper": "-1.1463355332e-09"
+        },
+        {
+          "m_exact": "2938152131881/419430400",
+          "m_decimal": "7005.1005646729473",
+          "Z_sign": -1,
+          "Z_value_lower": "-1.2820005993e-10",
+          "Z_value_upper": "-1.2820005993e-10"
+        },
+        {
+          "m_exact": "5876304263761/838860800",
+          "m_decimal": "7005.1005646717549",
+          "Z_sign": 1,
+          "Z_value_lower": "3.8086762708e-10",
+          "Z_value_upper": "3.8086762708e-10"
+        },
+        {
+          "m_exact": "11752608527523/1677721600",
+          "m_decimal": "7005.1005646723506",
+          "Z_sign": 1,
+          "Z_value_lower": "1.2633378771e-10",
+          "Z_value_upper": "1.2633378771e-10"
+        }
+      ]
+    },
+    "gap_enclosure_lower": "0.0376984965796510",
+    "gap_enclosure_upper": "0.0376984980703128",
+    "r15_lower": "0.0376984965796510",
+    "r15_upper": "0.0376984980703128",
+    "match": true
+  },
+  "all_match_r15": true,
+  "restriction": "no result in this artifact is described as bearing on RH or Lambda"
+}

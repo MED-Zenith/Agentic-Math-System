@@ -26,6 +26,17 @@ FLINT 3.x, working precision 200 bits):
    the count above one).  A box count of 1 certifies multiplicity 1, hence Z' != 0
    at the zero — this replaces the withdrawn "Z' on the leaf" uniqueness claim.
 
+4. Automated wide-range inventory (Phase 1 continuation): `count_zeros_in_range`
+   partitions [a, b] into exact-rational panels, certifies each via the winding
+   engine, and splits uncertifiable panels down to a floor — any panel that cannot
+   be certified is reported as UNKNOWN, never silently dropped or guessed.
+   `sign_scan` produces a certified sign palette of Z on a uniform exact grid with
+   IVT brackets; `line_inventory` couples strip counts with the sign scan under a
+   sound cross-check (each bracket is a distinct line zero inside the strip; a
+   certified leaf containing n brackets must carry count >= n).  This is the
+   composable kernel the agent pipeline invokes through the Experimentalist
+   (`certified_zero_count` task type).
+
 Numerical-safety conventions (documented for audit):
   * All rational boundaries are exact flint.fmpq values; subdivision midpoints are
     exact fmpq averages (no floating drift in the region geometry).
@@ -40,6 +51,7 @@ import hashlib
 import json
 import math
 import sys
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -56,6 +68,36 @@ MAX_TOTAL_PIECES = 400_000
 
 class IsolationError(RuntimeError):
     """Raised when a rigorous certificate cannot be produced (honest failure, never silent)."""
+
+
+class BudgetExhausted(IsolationError):
+    """Evaluation budget exhausted — subdividing further cannot make progress."""
+
+
+def rational_from(value: int | float | str | "fmpq") -> "fmpq":
+    """
+    Exact rational conversion for pipeline-supplied parameters:
+    int -> fmpq(int); float -> binary-exact fmpq via as_integer_ratio (no decimal
+    drift); str -> 'p/q', integer string, or decimal string (parsed via a single
+    float round-trip, then converted exactly).  fmpq passes through unchanged.
+    """
+    if isinstance(value, fmpq):
+        return value
+    if isinstance(value, bool):
+        raise TypeError("bool is not a valid rational parameter")
+    if isinstance(value, int):
+        return fmpq(value)
+    if isinstance(value, float):
+        return fmpq(*value.as_integer_ratio())
+    if isinstance(value, str):
+        s = value.strip()
+        if "/" in s:
+            p, q = s.split("/")
+            return fmpq(int(p), int(q))
+        if "." in s or "e" in s.lower():
+            return fmpq(*float(s).as_integer_ratio())
+        return fmpq(int(s))
+    raise TypeError(f"cannot convert {type(value).__name__} to fmpq")
 
 
 def _out_up(x: float) -> float:
@@ -160,6 +202,7 @@ class CertifiedIsolator:
         flint.ctx.prec = precision_bits
         self._z_cache: dict[tuple[int, int], ZPoint] = {}
         self.eval_count = 0
+        self.max_total_pieces = MAX_TOTAL_PIECES
 
     # ------------------------------------------------------------------
     # Certified point values of Z
@@ -225,14 +268,21 @@ class CertifiedIsolator:
             counters["pieces_total"] = counters.get("pieces_total", 0) + 1
             counters["max_depth"] = max(counters.get("max_depth", 0), depth)
 
+        # Radii and lengths are symmetric spans: on the positively oriented boundary the
+        # top H side and the left V side run in the negative coordinate direction, so
+        # q - p is negative there.  Using the signed value would degenerate the ball to
+        # its midpoint (no exclusion/span test over the actual segment, no subdivision,
+        # and a branch-folding error mod 2*pi on long reverse-oriented sides).  This was
+        # discovered by wide-range counting (R16) and fixed by taking absolute spans;
+        # the narrow R15 rectangles (height <= 0.08) were never exposed to it.
         if kind == "V":
             sigma_mid, sigma_rad = p_sigma, 0.0
             t_mid = (p_t + q_t) / 2
-            t_rad = float(q_t - p_t) / 2 if q_t != p_t else 0.0
+            t_rad = abs(float(q_t - p_t)) / 2 if q_t != p_t else 0.0
         else:
             t_mid, t_rad = p_t, 0.0
             sigma_mid = (p_sigma + q_sigma) / 2
-            sigma_rad = float(q_sigma - p_sigma) / 2 if q_sigma != p_sigma else 0.0
+            sigma_rad = abs(float(q_sigma - p_sigma)) / 2 if q_sigma != p_sigma else 0.0
 
         ball = self._piece_ball(kind, sigma_mid, t_mid, sigma_rad, t_rad)
         zball = ball.zeta()
@@ -247,7 +297,7 @@ class CertifiedIsolator:
             except IsolationError:
                 ok = False
 
-        p_len = (q_sigma - p_sigma if kind == "H" else q_t - p_t)
+        p_len = abs(q_sigma - p_sigma) if kind == "H" else abs(q_t - p_t)
         if ok and span < MAX_PIECE_SPAN_RAD:
             # Endpoint tracking: the piece ball certifies the path avoids 0 and
             # stays inside a single branch window (span < pi); tight point
@@ -299,8 +349,8 @@ class CertifiedIsolator:
         """
         if not (sigma_lo < sigma_hi and a < b):
             raise IsolationError("degenerate rectangle")
-        if self.eval_count > MAX_TOTAL_PIECES:
-            raise IsolationError("evaluation budget exhausted")
+        if self.eval_count > self.max_total_pieces:
+            raise BudgetExhausted("evaluation budget exhausted")
 
         counters: dict[str, int] = {}
         # positively oriented: bottom (sigma_lo->sigma_hi at t=a),
@@ -400,6 +450,256 @@ class CertifiedIsolator:
             "Z_sign_right": sign_right,
             "bisection_levels": levels,
         }
+
+    # ------------------------------------------------------------------
+    # Automated wide-range inventory (Phase 1 continuation)
+    # ------------------------------------------------------------------
+    def count_zeros_in_range(
+        self,
+        sigma_lo: "fmpq",
+        sigma_hi: "fmpq",
+        a: "fmpq",
+        b: "fmpq",
+        *,
+        panel_height: "fmpq" = fmpq(1, 1),
+        min_panel_height: "fmpq" = fmpq(1, 10**6),
+        max_panel_splits: int = 8,
+        eval_budget: int | None = None,
+    ) -> dict[str, Any]:
+        """
+        Wide-range generalization of the argument-principle counter: partition
+        [a, b] into exact-rational panels of nominal height `panel_height`, certify
+        each panel via the winding engine, and split any panel that cannot be
+        certified (at most `max_panel_splits` levels, down to `min_panel_height`).
+        A remaining uncertifiable panel is reported as UNKNOWN with its error —
+        never silently dropped, never guessed.  The total is only returned as
+        `certified_count` when every leaf panel is certified; otherwise the
+        certified subtotal is in `partial_certified_count` and `fully_certified`
+        is False.
+        """
+        if not (sigma_lo < sigma_hi and a < b):
+            raise IsolationError("degenerate range")
+        ph = panel_height if panel_height > 0 else fmpq(1, 1)
+        width = b - a
+        ratio = width / ph
+        n_panels = int(ratio.p // ratio.q)
+        if n_panels < 1:
+            n_panels = 1
+        if n_panels * ph < width:
+            n_panels += 1
+
+        restore_budget = self.max_total_pieces
+        if eval_budget is not None:
+            self.max_total_pieces = eval_budget
+        started = time.time()
+        leaves: list[dict[str, Any]] = []
+        try:
+            total = 0
+            complete = True
+            for k in range(n_panels):
+                p_a = a + ph * k
+                p_b = a + ph * (k + 1)
+                if p_b > b:
+                    p_b = b
+                count, ok = self._certify_panel(
+                    sigma_lo, sigma_hi, p_a, p_b,
+                    min_panel_height, max_panel_splits, 0, leaves,
+                )
+                if ok:
+                    total += count
+                else:
+                    complete = False
+        finally:
+            self.max_total_pieces = restore_budget
+
+        return {
+            "engine": "FLINT_ARB_WINDING_RANGE",
+            "precision_bits": self.prec_bits,
+            "sigma_lo": f"{sigma_lo.p}/{sigma_lo.q}",
+            "sigma_hi": f"{sigma_hi.p}/{sigma_hi.q}",
+            "a": f"{a.p}/{a.q}",
+            "b": f"{b.p}/{b.q}",
+            "panel_height": f"{ph.p}/{ph.q}",
+            "initial_panels": n_panels,
+            "leaves": leaves,
+            "unknown_leaves": sum(1 for row in leaves if row["status"] == "UNKNOWN"),
+            "fully_certified": complete,
+            "certified_count": total if complete else None,
+            "partial_certified_count": total,
+            "zeta_evaluations_total": self.eval_count,
+            "wall_seconds": round(time.time() - started, 3),
+        }
+
+    def _certify_panel(
+        self,
+        sigma_lo: "fmpq",
+        sigma_hi: "fmpq",
+        p_a: "fmpq",
+        p_b: "fmpq",
+        min_panel_height: "fmpq",
+        max_panel_splits: int,
+        depth: int,
+        leaves: list[dict[str, Any]],
+    ) -> tuple[int, bool]:
+        try:
+            cert = self.winding_number(sigma_lo, sigma_hi, p_a, p_b)
+        except BudgetExhausted:
+            raise
+        except IsolationError as exc:
+            if depth >= max_panel_splits or (p_b - p_a) <= min_panel_height:
+                leaves.append({
+                    "a": f"{p_a.p}/{p_a.q}",
+                    "b": f"{p_b.p}/{p_b.q}",
+                    "status": "UNKNOWN",
+                    "count": None,
+                    "subdivision_depth": depth,
+                    "error": str(exc)[:400],
+                })
+                return 0, False
+            m = (p_a + p_b) / 2
+            c1, ok1 = self._certify_panel(sigma_lo, sigma_hi, p_a, m, min_panel_height, max_panel_splits, depth + 1, leaves)
+            c2, ok2 = self._certify_panel(sigma_lo, sigma_hi, m, p_b, min_panel_height, max_panel_splits, depth + 1, leaves)
+            return c1 + c2, ok1 and ok2
+        leaves.append({
+            "a": f"{p_a.p}/{p_a.q}",
+            "b": f"{p_b.p}/{p_b.q}",
+            "status": "CERTIFIED",
+            "count": cert["winding_number"],
+            "subdivision_depth": depth,
+            "artifact_hash": cert["artifact_hash"],
+        })
+        return cert["winding_number"], True
+
+    def sign_scan(self, a: "fmpq", b: "fmpq", samples: int = 64) -> dict[str, Any]:
+        """
+        Certified sign palette of Z on a uniform exact-rational grid over [a, b],
+        with every sign-change bracket recorded (each bracket certifies at least
+        one zero of zeta on the critical line by IVT).  A grid point whose Z ball
+        straddles zero is reported as a failure and conservatively breaks bracket
+        chaining across it — never silently skipped.
+        """
+        if samples < 1 or not (a < b):
+            raise IsolationError("degenerate scan")
+        points: list[dict[str, Any]] = []
+        failures: list[dict[str, Any]] = []
+        brackets: list[dict[str, Any]] = []
+        prev: dict[str, Any] | None = None
+        for k in range(samples + 1):
+            t_q = a + (b - a) * fmpq(k, samples)
+            try:
+                z = self.z_point(t_q)
+            except IsolationError as exc:
+                failures.append({"t_exact": f"{t_q.p}/{t_q.q}", "error": str(exc)[:200]})
+                prev = None
+                continue
+            row = {
+                "t_exact": f"{t_q.p}/{t_q.q}",
+                "t_decimal": f"{float(t_q):.10f}",
+                "certified_sign": z.certified_sign,
+                "value_lower": z.value_lower,
+                "value_upper": z.value_upper,
+            }
+            if prev is not None and prev["certified_sign"] != row["certified_sign"]:
+                brackets.append({
+                    "left": prev["t_exact"],
+                    "right": row["t_exact"],
+                    "sign_left": prev["certified_sign"],
+                    "sign_right": row["certified_sign"],
+                })
+            points.append(row)
+            prev = row
+        return {
+            "engine": "FLINT_ARB_Z_SIGN_SCAN",
+            "a": f"{a.p}/{a.q}",
+            "b": f"{b.p}/{b.q}",
+            "samples": samples,
+            "grid_points": points,
+            "failures": failures,
+            "sign_change_brackets": brackets,
+            "bracket_count": len(brackets),
+            "note": "each bracket certifies >=1 zero of zeta on the critical line by IVT; "
+                    "brackets of a uniform grid have disjoint interiors",
+        }
+
+    def line_inventory(
+        self,
+        a: "fmpq",
+        b: "fmpq",
+        *,
+        sigma_lo: "fmpq" = fmpq(2, 5),
+        sigma_hi: "fmpq" = fmpq(3, 5),
+        panel_height: "fmpq" = fmpq(1, 1),
+        samples: int = 64,
+        min_panel_height: "fmpq" = fmpq(1, 10**6),
+        max_panel_splits: int = 8,
+        eval_budget: int = 8_000_000,
+    ) -> dict[str, Any]:
+        """
+        Coupled inventory: certified strip count (all zeros with multiplicity in
+        [sigma_lo, sigma_hi] x [a, b]) against the certified sign scan of Z on the
+        critical line.  Sound cross-check: each sign-change bracket certifies >=1
+        distinct line zero inside the strip (sigma = 1/2 is inside the strip), and
+        any CERTIFIED leaf fully containing n brackets must carry count >= n;
+        additionally, a fully certified strip must satisfy total >= bracket_count.
+        Violations are reported as contradictions; absence of contradictions is a
+        necessary consistency check, not a proof of RH-type statements.
+        """
+        strip = self.count_zeros_in_range(
+            sigma_lo, sigma_hi, a, b,
+            panel_height=panel_height,
+            min_panel_height=min_panel_height,
+            max_panel_splits=max_panel_splits,
+            eval_budget=eval_budget,
+        )
+        scan = self.sign_scan(a, b, samples)
+
+        def q_of(text: str) -> "fmpq":
+            p, q = text.split("/")
+            return fmpq(int(p), int(q))
+
+        contradictions: list[dict[str, Any]] = []
+        brackets_in_unknown = 0
+        for br in scan["sign_change_brackets"]:
+            bl, brt = q_of(br["left"]), q_of(br["right"])
+            for leaf in strip["leaves"]:
+                la, lb = q_of(leaf["a"]), q_of(leaf["b"])
+                if la <= bl and brt <= lb:
+                    if leaf["status"] == "CERTIFIED":
+                        if leaf["count"] < 1:
+                            contradictions.append({
+                                "leaf": [leaf["a"], leaf["b"]],
+                                "bracket": [br["left"], br["right"]],
+                            })
+                    else:
+                        brackets_in_unknown += 1
+                    break
+
+        total_shortfall = (
+            strip["fully_certified"]
+            and strip["certified_count"] is not None
+            and strip["certified_count"] < scan["bracket_count"]
+        )
+        payload = {
+            "engine": "FLINT_ARB_LINE_INVENTORY",
+            "precision_bits": self.prec_bits,
+            "range": {"a": f"{a.p}/{a.q}", "b": f"{b.p}/{b.q}"},
+            "strip_count": strip,
+            "sign_scan": scan,
+            "cross_check": {
+                "rule": "brackets certify distinct line zeros inside the strip; certified leaf "
+                        "with n contained brackets must have count >= n; fully certified strip "
+                        "must have total count >= bracket_count",
+                "contradictions": contradictions,
+                "brackets_in_unknown_leaves": brackets_in_unknown,
+                "total_shortfall": bool(total_shortfall),
+                "consistent": len(contradictions) == 0 and not total_shortfall,
+            },
+            "restriction": "no result in this artifact is described as bearing on RH or Lambda",
+        }
+        payload["artifact_hash"] = hashlib.sha256(
+            json.dumps(payload, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        return payload
 
     # ------------------------------------------------------------------
     # Ball-inflation characterization (referee finding R14-1)

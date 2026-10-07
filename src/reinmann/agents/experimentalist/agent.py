@@ -103,6 +103,44 @@ class Experimentalist:
                 "summary": f"Sembolik kontrol yapıldı, açık bir cebirsel çelişki bulunamadı.",
             }
 
+        elif task_type == "certified_zero_count":
+            # Faz 1 sertifikalı izolasyon kâhini: şerit kök sayımı + kritik doğru işaret
+            # taraması + sağlam çapraz kontrol. Kâhin kendi başarısızlığını gizlemez:
+            # sertifikalanamayan paneller UNKNOWN olarak raporlanır ve toplam yalnızca
+            # tüm paneller sertifikalandığında kesin sayı olarak döner.
+            from ...verify.certified_isolation import CertifiedIsolator, rational_from
+
+            iso = CertifiedIsolator()
+            inventory = iso.line_inventory(
+                rational_from(params["a"]),
+                rational_from(params["b"]),
+                sigma_lo=rational_from(params.get("sigma_lo", "2/5")),
+                sigma_hi=rational_from(params.get("sigma_hi", "3/5")),
+                panel_height=rational_from(params.get("panel_height", 1)),
+                samples=int(params.get("samples", 64)),
+            )
+            strip = inventory["strip_count"]
+            scan = inventory["sign_scan"]
+            count = strip["certified_count"]
+            count_display = count if count is not None else f"{strip['partial_certified_count']} (kısmi)"
+            return {
+                "kind": "CERTIFIED_STRIP_INVENTORY",
+                "strip_count": count,
+                "fully_certified": strip["fully_certified"],
+                "partial_certified_count": strip["partial_certified_count"],
+                "unknown_leaves": strip["unknown_leaves"],
+                "bracket_count": scan["bracket_count"],
+                "cross_check_consistent": inventory["cross_check"]["consistent"],
+                "artifact_hash": inventory["artifact_hash"],
+                "inventory": inventory,
+                "summary": (
+                    f"[{params['a']}, {params['b']}] şeridinde sertifikalı kök sayımı: {count_display}; "
+                    f"tam sertifikalı={strip['fully_certified']}; kritik doğruda işaret değişimi "
+                    f"braketi: {scan['bracket_count']}; çapraz kontrol tutarlı="
+                    f"{inventory['cross_check']['consistent']}."
+                ),
+            }
+
         return {
             "summary": f"Ampirik tarama tamamlandı: {params.get('samples', 100)} örnek incelendi.",
             "samples_checked": params.get("samples", 100),

@@ -1,7 +1,7 @@
 # REINMANN — Proje Durum ve Nihai Devir Özeti
 
 **Tarih:** 7 Ekim 2026  
-**Durum:** Round 15 Tamamlandı — R14 Hakem Koşulları (R14-0…R14-8) Kapatıldı, Faz 1 (Sertifikalı İzolasyon) Başlatıldı  
+**Durum:** Round 16 Tamamlandı — Faz 1 (Sertifikalı İzolasyon) Boru Hattı Tamamlandı: $N(T)$ Geniş Aralık Otomasyonu + Motor Sağlamlık Onarımı + Ajan Boru Hattı Bağlantısı; 72/72 Test PASS  
 **Detaylı Ana Rapor:** [PROJECT_REINMANN_COMPLETE_SYSTEM_HANDOVER_REPORT.md](PROJECT_REINMANN_COMPLETE_SYSTEM_HANDOVER_REPORT.md)
 
 ---
@@ -18,7 +18,7 @@
 3. **Veritabanı ve Şema v13 + R15 `VERIFIED_COMPUTATION` Revizyonu:**
    - Rol-simetrik karar kolonu (`artifact_verdict`), `BEFORE DELETE` ve `INSERT OR REPLACE` korumaları eklendi.
    - `claim_status` enumuna `VERIFIED_COMPUTATION` eklendi (yükseltme: en az 1 `ORACLE_VERIFIED`/`INTERVAL_CERTIFIED` deneme + `REFUTED`'sizlik); toplam 27 tetikleyici.
-   - `CLAIM_ROBIN_CRITERION_FINITE_5040_5041` bu statüye yükseltildi; tüm süit 54/54 test geçti (%100 PASS).
+   - `CLAIM_ROBIN_CRITERION_FINITE_5040_5041` bu statüye yükseltildi; tüm süit 72/72 test geçti (%100 PASS).
 4. **Claude Sonnet 5.5 ile 14 Tur Denetim ve Faz 1 Yetkilendirmesi:**
    - Kaggle üzerinden (`muhafz/new-benchmark-task-6181e`, Sürüm 16) Sonnet 5.5 hakemine tüm makine kanıtları sunuldu.
    - Sonnet 5.5, Faz 0 altyapısını **Şartlı Kabul (Conditionally Passed)** ile tescilledi ve dar kapsamlı Faz 1 mühendisliğine geçiş izni verdi.
@@ -28,5 +28,11 @@
    - Top şişmesi ölçümü ([24.8 … 622.1]) ve $\approx \sqrt{t}\,\ln t$ karakterizasyonu; R14 $L \approx 460$ metni geri çekildi.
    - Sertifikalı boşluk $[0.0376984965796510,\ 0.0376984980703128]$ hakem düzeltmesini içeriyor.
    - R14-0…R14-8 koşullarının kapanış kanıtı: `reports/round15/r15_conditions_closure.json` + `manifest_sha256.json` (12 dosya).
+6. **Round 16 — Faz 1 Tamamlanışı (Geniş Aralık $N(T)$ Otomasyonu ve Sağlamlık Onarımı):**
+   - Geniş aralık otomatik kök sayımı: $[14,15] \to 1$; $[15,20] \to 0$; $[20,26] \to 2$; $[14,30] \to 3$; $[14,100] \to \mathbf{29}$ (bilinen $N(100)=29$ ile uyumlu); sertifikalanamayan paneller dürüstçe **UNKNOWN** raporlanır.
+   - Kritik sağlamlık onarımı: pozitif yönlü dikdörtgenin ters yönlü kenarlarında (üst, sol) işaretli yarıçap negatife düşüp top dejenere oluyordu → mutlak açıklıklarla onarıldı; geniş aralık sayımı $[14,100]$ bu hata nedeniyle 1 dönüyordu (doğrusu 29). R15'in dar dikdörtgenleri (yükseklik ≤ 0.08) etkilenmemişti.
+   - R15 sertifikalarının tümü onarılmış motor altında birebir yeniden doğrulandı (işaretler, sargı sayıları 0/1/1/1/2, boşluk kapatması) — `reports/round16/r16_r15_revalidation.json`.
+   - Ajan boru hattı bağlantısı: `Mathematician.request_zero_inventory` → `Experimentalist` (`certified_zero_count`) → `line_inventory` + envanter çapraz kontrolü; `certified_proof: False` (ampirik ilke) ve sızıntı temiz — `reports/round16/r16_pipeline_integration.json`.
+   - Yeni test dosyası `tests/test_certified_range_counting.py` (18 test) ile toplam süit **72/72 PASS**; tüm R16 kanıtları `reports/round16/` (7 dosya + manifest).
 
 Tüm detaylı mimari, dosya fihristi, matematiksel bulgular ve sonraki adımlar için [PROJECT_REINMANN_COMPLETE_SYSTEM_HANDOVER_REPORT.md](PROJECT_REINMANN_COMPLETE_SYSTEM_HANDOVER_REPORT.md) dosyasına bakınız.

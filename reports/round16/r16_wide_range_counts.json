@@ -1,0 +1,94 @@
+{
+  "finding": "N(T) automation: partition [a,b] into exact-rational panels, certify each via the argument-principle winding engine, split uncertifiable panels (depth<=8, height>=1e-6), and report UNKNOWN leaves honestly; total is certified only when every leaf is certified",
+  "engine": "FLINT_ARB_WINDING_RANGE",
+  "rows": [
+    {
+      "name": "[14,15]",
+      "range": [
+        "14",
+        "15"
+      ],
+      "panel_height": "1",
+      "initial_panels": 1,
+      "leaves_count": 1,
+      "unknown_leaves": 0,
+      "fully_certified": true,
+      "certified_count": 1,
+      "arb_reference_count": 1,
+      "match": true,
+      "zeta_evaluations_total": 10212,
+      "wall_seconds": 0.27
+    },
+    {
+      "name": "[15,20]",
+      "range": [
+        "15",
+        "20"
+      ],
+      "panel_height": "1",
+      "initial_panels": 5,
+      "leaves_count": 5,
+      "unknown_leaves": 0,
+      "fully_certified": true,
+      "certified_count": 0,
+      "arb_reference_count": 0,
+      "match": true,
+      "zeta_evaluations_total": 11308,
+      "wall_seconds": 0.175
+    },
+    {
+      "name": "[20,26]",
+      "range": [
+        "20",
+        "26"
+      ],
+      "panel_height": "1",
+      "initial_panels": 6,
+      "leaves_count": 6,
+      "unknown_leaves": 0,
+      "fully_certified": true,
+      "certified_count": 2,
+      "arb_reference_count": 2,
+      "match": true,
+      "zeta_evaluations_total": 16624,
+      "wall_seconds": 0.997
+    },
+    {
+      "name": "[14,30]",
+      "range": [
+        "14",
+        "30"
+      ],
+      "panel_height": "2",
+      "initial_panels": 8,
+      "leaves_count": 8,
+      "unknown_leaves": 0,
+      "fully_certified": true,
+      "certified_count": 3,
+      "arb_reference_count": 3,
+      "match": true,
+      "zeta_evaluations_total": 23180,
+      "wall_seconds": 1.367
+    },
+    {
+      "name": "[14,100]",
+      "range": [
+        "14",
+        "100"
+      ],
+      "panel_height": "5",
+      "initial_panels": 18,
+      "leaves_count": 18,
+      "unknown_leaves": 0,
+      "fully_certified": true,
+      "certified_count": 29,
+      "arb_reference_count": 29,
+      "match": true,
+      "zeta_evaluations_total": 62844,
+      "wall_seconds": 8.872
+    }
+  ],
+  "all_match": true,
+  "cross_reference_note": "arb_reference_count reads Arb's zero table (acb.zeta_zero) and is a cross-reference only; the certified counts above are self-contained",
+  "restriction": "no result in this artifact is described as bearing on RH or Lambda"
+}
