@@ -1,0 +1,90 @@
+test_conversions (test_certified_range_counting.TestRationalFrom.test_conversions) ... ok
+test_inventory_is_json_serializable (test_certified_range_counting.TestSignScanAndInventory.test_inventory_is_json_serializable) ... ok
+test_inventory_single_zero_consistent (test_certified_range_counting.TestSignScanAndInventory.test_inventory_single_zero_consistent) ... ok
+test_inventory_two_zeros_consistent (test_certified_range_counting.TestSignScanAndInventory.test_inventory_two_zeros_consistent) ... ok
+test_sign_scan_finds_one_bracket (test_certified_range_counting.TestSignScanAndInventory.test_sign_scan_finds_one_bracket) ... ok
+test_degenerate_range_rejected (test_certified_range_counting.TestStripCounting.test_degenerate_range_rejected) ... ok
+test_first_zero_interval_exactly_one (test_certified_range_counting.TestStripCounting.test_first_zero_interval_exactly_one) ... ok
+test_leaves_tile_the_range_exactly (test_certified_range_counting.TestStripCounting.test_leaves_tile_the_range_exactly) ... ok
+test_two_zero_interval (test_certified_range_counting.TestStripCounting.test_two_zero_interval) ... ok
+test_zero_free_control_interval (test_certified_range_counting.TestStripCounting.test_zero_free_control_interval) ... ok
+test_single_panel_14_20 (test_certified_range_counting.TestTallPanelRegression.test_single_panel_14_20) ... ok
+test_single_panel_19_24 (test_certified_range_counting.TestTallPanelRegression.test_single_panel_19_24) ... ok
+test_01_foreign_keys_pragma_active (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_01_foreign_keys_pragma_active) ... ok
+test_02_fk_violation_raises_error (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_02_fk_violation_raises_error) ... ok
+test_03_on_delete_restrict_protects_claims (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_03_on_delete_restrict_protects_claims) ... ok
+test_04_trigger_prevents_refuting_known_theorem_on_insert (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_04_trigger_prevents_refuting_known_theorem_on_insert)
+R9-D1 negative test: INSERT path blocked by trg_prevent_refute_known_theorems_insert. ... ok
+test_05_trigger_prevents_refuting_known_theorem_on_update (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_05_trigger_prevents_refuting_known_theorem_on_update)
+R9-D1 negative test: UPDATE path blocked by trg_prevent_refute_known_theorems_update. ... ok
+test_06_trigger_prevents_claim_update_to_known_with_refuted_attempts (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_06_trigger_prevents_claim_update_to_known_with_refuted_attempts)
+R9-D2 negative test: trg_prevent_known_claim_with_refuted_attempts. ... ok
+test_07_composite_fk_attempts_oracle_artifacts (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_07_composite_fk_attempts_oracle_artifacts)
+R9-D3 negative test: Composite FK (oracle_artifact_hash, claim_id, verification_scope). ... ok
+test_08_oracle_artifacts_engine_family_constraint (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_08_oracle_artifacts_engine_family_constraint)
+R10-D3 negative test: engine_1_family != engine_2_family. ... ok
+test_09_oracle_artifacts_append_only (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_09_oracle_artifacts_append_only)
+R10-D1 negative test: oracle_artifacts is immutable (append-only). ... ok
+test_10_claims_convention_mutation_blocked (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_10_claims_convention_mutation_blocked)
+R10-D1 negative test: trg_prevent_claims_convention_update. ... ok
+test_11_claims_statement_mutation_blocked (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_11_claims_statement_mutation_blocked)
+R10-D1 negative test: trg_prevent_claims_statement_update. ... ok
+test_12_attempts_reassign_to_known_blocked (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_12_attempts_reassign_to_known_blocked)
+R10-D1 negative test: trg_prevent_attempts_claim_reassign_to_known. ... ok
+test_13_known_claim_requires_citation (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_13_known_claim_requires_citation)
+R10-D5 negative test: trg_prevent_known_claim_without_citations. ... ok
+test_14_claim_citations_junction_fk_enforcement (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_14_claim_citations_junction_fk_enforcement)
+R9-D4 negative test: claim_citations foreign key check. ... ok
+test_15_check_constraint_witness_requirements (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_15_check_constraint_witness_requirements)
+Negative test: witness requirements for ORACLE_VERIFIED and FORMALLY_VERIFIED. ... ok
+test_16_direct_insert_known_claim_blocked (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_16_direct_insert_known_claim_blocked)
+B4-1: Direct INSERT of a KNOWN_THEOREM claim is blocked by trg_prevent_known_claim_insert. ... ok
+test_17_delete_claim_citations_orphan_blocked (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_17_delete_claim_citations_orphan_blocked)
+B4-2: DELETE FROM claim_citations is blocked if it would orphan a KNOWN claim. ... ok
+test_18_attempt_verdict_linkage_on_update_oracle_artifact_hash (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_18_attempt_verdict_linkage_on_update_oracle_artifact_hash)
+B4-3: Updating oracle_artifact_hash on a verified attempt to a non-PASS artifact is blocked. ... ok
+test_19_refuted_requires_artifact_fail_verdict (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_19_refuted_requires_artifact_fail_verdict)
+B4-4: REFUTED attempts strictly require an artifact whose combined verdict is FAIL. ... ok
+test_20_formal_requires_verified_lean_proof (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_20_formal_requires_verified_lean_proof)
+B4-5: FORMALLY_VERIFIED requires lean_proofs.status = 'VERIFIED'. ... ok
+test_21_lean_proof_downgrade_guard (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_21_lean_proof_downgrade_guard)
+B4-5: Downgrading a lean proof referenced by an attempt is blocked. ... ok
+test_22_engine_disagreement_recordable (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_22_engine_disagreement_recordable)
+B4-6: Engine disagreement is recordable in oracle_artifacts and maps to artifact_verdict = 'INCONCLUSIVE'. ... ok
+test_23_interval_certified_scope_requires_certifying_engine (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_23_interval_certified_scope_requires_certifying_engine)
+B4-7: verification_scope = 'INTERVAL_CERTIFIED' strictly requires engine_1_role = 'CERTIFYING'. ... ok
+test_24_non_oracle_status_requires_scope_none (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_24_non_oracle_status_requires_scope_none)
+CHECK constraint: INCONCLUSIVE, REVIEW_REJECTED, UNVERIFIED_SURVIVED_REVIEW require scope NONE. ... ok
+test_25_claim_citations_immutable_update (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_25_claim_citations_immutable_update)
+trg_claim_citations_immutable_update blocks UPDATE on claim_citations. ... ok
+test_26_oracle_artifacts_no_replace_blocked (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_26_oracle_artifacts_no_replace_blocked)
+trg_oracle_artifacts_no_replace blocks INSERT OR REPLACE of an existing artifact. ... ok
+test_27_claims_statement_mutation_blocked_by_artifacts_without_attempts (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_27_claims_statement_mutation_blocked_by_artifacts_without_attempts)
+B7 gap: mutating statement on a claim with artifacts but NO attempts is blocked. ... ok
+test_28_certifying_fail_dominates_artifact_verdict (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_28_certifying_fail_dominates_artifact_verdict)
+B7 role-asymmetry: CERTIFYING engine returning FAIL forces artifact_verdict = 'FAIL' even if second engine is PASS or INCONCLUSIVE. ... ok
+test_29_claims_replace_and_delete_guards (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_29_claims_replace_and_delete_guards)
+R14-6: DELETE and INSERT OR REPLACE on claims with dependents are blocked. ... ok
+test_30_attempts_and_artifacts_replace_and_delete_guards (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_30_attempts_and_artifacts_replace_and_delete_guards)
+R14-6: Certified attempts and oracle artifacts cannot be deleted or replaced. ... ok
+test_31_verified_computation_insert_blocked (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_31_verified_computation_insert_blocked)
+R15 (R14-7): direct INSERT of a VERIFIED_COMPUTATION claim is blocked; insert OPEN and promote. ... ok
+test_32_verified_computation_promotion_requires_certified_attempt (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_32_verified_computation_promotion_requires_certified_attempt)
+R15 (R14-7): promotion to VERIFIED_COMPUTATION without a certified attempt is blocked. ... ok
+test_33_verified_computation_promotion_succeeds_and_is_registered (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_33_verified_computation_promotion_succeeds_and_is_registered)
+R15 (R14-7): with a PASS artifact + ORACLE_VERIFIED attempt, promotion succeeds. ... ok
+test_34_refuted_attempt_against_verified_computation_blocked (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_34_refuted_attempt_against_verified_computation_blocked)
+R15 (R14-7): REFUTED records against VERIFIED_COMPUTATION claims are blocked like KNOWN_*. ... ok
+test_35_register_reuses_existing_claim_id_with_attempts (test_database_integrity_and_triggers.TestDatabaseIntegrityAndTriggers.test_35_register_reuses_existing_claim_id_with_attempts)
+R16 soak finding: register() under an existing claim id with a NEW statement text ... ok
+test_adversarial_injections_caught (test_leak_allowlist.TestLeakDetectorAndAllowlist.test_adversarial_injections_caught) ... ok
+test_mathematical_allowlist_passes (test_leak_allowlist.TestLeakDetectorAndAllowlist.test_mathematical_allowlist_passes) ... ok
+test_G_x_equals_K_2x_solves_quarter_pde (test_pde_rescaling_sympy.TestPdeSpatialRescaling.test_G_x_equals_K_2x_solves_quarter_pde) ... ok
+test_G_x_equals_K_x_over_2_does_not_solve_quarter_pde (test_pde_rescaling_sympy.TestPdeSpatialRescaling.test_G_x_equals_K_x_over_2_does_not_solve_quarter_pde) ... ok
+test_test_function_solves_unit_pde (test_pde_rescaling_sympy.TestPdeSpatialRescaling.test_test_function_solves_unit_pde) ... ok
+test_time_unchanged_so_lambda_invariant (test_pde_rescaling_sympy.TestPdeSpatialRescaling.test_time_unchanged_so_lambda_invariant) ... ok
+
+----------------------------------------------------------------------
+Ran 73 tests in 302.130s
+
+OK
