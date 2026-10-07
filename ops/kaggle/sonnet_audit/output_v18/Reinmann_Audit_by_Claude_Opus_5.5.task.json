@@ -1,0 +1,6 @@
+{
+  "versionNumber": 1,
+  "name": "Reinmann Audit by Claude Opus 5.5",
+  "description": "Phase 0 and Phase 1 Comprehensive Master Audit by Claude Opus 5.5",
+  "definition": "@kbench.task(name=\"Reinmann Audit by Claude Opus 5.5\", description=\"Phase 0 and Phase 1 Comprehensive Master Audit by Claude Opus 5.5\")\ndef audit_reinmann_architecture(llm) -> None:\n    print(\"=== PROJECT REINMANN: MASTER ARCHITECTURAL AUDIT (CLAUDE OPUS 5.5) ===\")\n    print(\"Auditor Model: Claude Opus 5.5\")\n    print(\"=\" * 80)\n    response = llm.prompt(OPUS_AUDIT_PROMPT)\n    print(\"\\n\" + \"=\" * 80)\n    print(\"CLAUDE OPUS 5.5 COMPREHENSIVE AUDIT REPORT:\")\n    print(\"=\" * 80)\n    print(response)\n    print(\"=\" * 80)\n    \n    with open(\"claude_opus_55_audit_report.md\", \"w\", encoding=\"utf-8\") as f:\n        f.write(str(response))\n    print(\"Report saved to claude_opus_55_audit_report.md\")\n"
+}
