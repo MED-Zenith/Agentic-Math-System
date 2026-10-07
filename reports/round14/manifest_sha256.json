@@ -20,11 +20,11 @@
     "size_bytes": 1915
   },
   "b6_calibration_matrix_enlarged.json": {
-    "sha256": "3259cc450ed7d352f33c839922b0e6211c117b1308cb4fd49c6b36cc07a1f717",
+    "sha256": "36ba129ec703d36ad2d0bded3310f56a6775c250d7e6bba2565a5c66a061b7b4",
     "size_bytes": 1054
   },
   "b7_schema_v13_verification.txt": {
-    "sha256": "767be382aa938ff5202965e075735afc69ee8aabf7d34cc17cf1a025e210370f",
+    "sha256": "965401023dd7c985741f3412b7f83170781360c0cd6aa6b215e46c61548592b2",
     "size_bytes": 881
   },
   "n1_robin_criterion_corrected.json": {

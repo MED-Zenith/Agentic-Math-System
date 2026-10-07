@@ -6,8 +6,8 @@ Directly implements Claude Sonnet 5.5 Phase 2 Requirements:
 - Convention conversion lemma with verified direction:
   Quarter PDE: ∂_t H_t + 1/4 ∂_x^2 H_t = 0
   Unit PDE: ∂_s K_s = -∂_z^2 K_s
-  Rescaling: K(s, z) = H(4*s, z) satisfies UnitHeatPDE.
-  Consequently, t_quarter = 4 * t_unit and Lambda_quarter = 4 * Lambda_unit.
+  Rescaling: if K satisfies UnitHeatPDE then G(t, x) = K(t, 2*x) satisfies QuarterHeatPDE (spatial; t unchanged).
+  Consequently Lambda_quarter = Lambda_unit (the earlier 4x time-rescaling claim is retracted).
 - Toy collision witness polynomial: H_t(x) = x^2 - (t-a)/2 labeled explicitly as local toy model.
 - Exact integer Robin arithmetic: sigma(5040) = 19344, sigma(5041) = 5113.
 """
@@ -29,22 +29,13 @@ def UnitHeatPDE (K : ℝ → ℝ → ℝ) : Prop :=
 def QuarterHeatPDE (H : ℝ → ℝ → ℝ) : Prop :=
   ∀ t x, deriv (fun u => H u x) t + (1/4) * (deriv (fun y => deriv (fun v => H t v) y) x) = 0
 
-/-- Rescaling Lemma:
-    If H satisfies QuarterHeatPDE, then K(s, z) = H(4*s, z) satisfies UnitHeatPDE.
-    Proof intuition: ∂_s K = 4 * ∂_t H(4s, z) = 4 * (-1/4 ∂_xx H(4s, z)) = -∂_zz K.
-    Therefore: t_quarter = 4 * t_unit, and Lambda_quarter = 4 * Lambda_unit. -/
-theorem convention_rescaling_factor_4 (H : ℝ → ℝ → ℝ) (hH : QuarterHeatPDE H) :
-    UnitHeatPDE (fun s z => H (4 * s) z) := by
+/-- Spatial Rescaling Lemma (UNPROVEN scaffold; `sorry` present, not promoted):
+    If K satisfies UnitHeatPDE (d_t K = -d_zz K), then G(t, x) = K(t, 2*x) satisfies
+    QuarterHeatPDE (d_t G + (1/4) d_xx G = 0), because d_xx G = 4 * (d_zz K)(t, 2x).
+    Time is unchanged, so Lambda is invariant under this change of variables. -/
+theorem convention_spatial_rescaling (K : ℝ → ℝ → ℝ) (hK : UnitHeatPDE K) :
+    QuarterHeatPDE (fun t x => K t (2 * x)) := by
   sorry
-
-/-- Explicit relationship between De Bruijn-Newman constants under both normalizations:
-    Lambda_quarter = 4 * Lambda_unit.
-    Given Polymath15 bound Lambda_unit <= 0.22, it follows Lambda_quarter <= 0.88. -/
-theorem lambda_rescaling_bound (lambda_unit lambda_quarter : ℝ)
-    (h_rel : lambda_quarter = 4 * lambda_unit)
-    (h_bound : lambda_unit ≤ 0.22) :
-    lambda_quarter ≤ 0.88 := by
-  linarith
 
 /-- Local toy model for root collision under backward heat flow: H_t(x) = x^2 - (t - a)/2.
     NOTE: As requested by audit, this is explicitly identified as a local toy model of root collision,

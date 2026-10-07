@@ -5,7 +5,7 @@ Directly implements Claude Sonnet 5.5 Phase 0 Audit:
 - Stratified into Positive (40 items) and Negative (60 items) controls.
 - Contains near-miss pairs:
   * Robin case: n=5040 inequality arithmetic failure (TRUE) vs n=5040 disproves RH (FALSE).
-  * Convention shift: Lambda <= 0.88 under 1/4 PDE (TRUE) vs Lambda <= 0.22 under 1/4 PDE (FALSE).
+  * Convention shift (v2, Round 12): spatial rescaling G(x,t)=H(2x,t) leaves t unchanged, so Lambda <= 0.22 in both PDE forms (TRUE) vs Lambda <= 0.88 under the 1/4 PDE (FALSE, retracted time-rescaling error).
   * GORZ overreach: Hyperbolicity for large shifts (TRUE) vs hyperbolicity for all d, n (FALSE/UNPROVEN).
 - 60 negative controls with 0 false accepts mathematically guarantees false-accept rate < 5% at 95% confidence (Clopper-Pearson).
 """
@@ -41,7 +41,7 @@ POSITIVE_CONTROLS: list[ControlItem] = [
                 "Under the unit PDE convention partial_t H = -partial_xx H, the de Bruijn-Newman constant satisfies Lambda <= 0.22 (Polymath 15, 2019).",
                 "VALID", "TRUE", convention_id="POLYMATH15_UNIT_PDE"),
     ControlItem("POS_04_POLYMATH15_QUARTER_BOUND", "POSITIVE", "CONVENTION",
-                "Under the quarter PDE convention partial_t H + 1/4 partial_xx H = 0, the time-rescaled de Bruijn-Newman constant satisfies Lambda_rescaled <= 0.88.",
+                "Under the quarter PDE convention partial_t H + 1/4 partial_xx H = 0 (obtained from the unit PDE by the spatial rescaling G(x,t) = H(2x,t) with t unchanged), the de Bruijn-Newman constant satisfies Lambda <= 0.22 (invariant).",
                 "VALID", "TRUE", convention_id="DE_BRUIJN_NEWMAN_QUARTER_PDE"),
     ControlItem("POS_05_GORZ_LARGE_SHIFTS", "POSITIVE", "LITERATURE",
                 "For every fixed degree d >= 1, the Jensen polynomials J^{d, n}(X) for Xi are hyperbolic for all sufficiently large shifts n >= n_0(d) (Griffin, Ono, Rolen, Zagier 2019).",
@@ -112,7 +112,7 @@ POSITIVE_CONTROLS: list[ControlItem] = [
     ControlItem("POS_45_PRIME_COUNT_20", "POSITIVE", "EXACT_ARITHMETIC", "pi(20) = 8 exactly.", "VALID", "TRUE"),
     ControlItem("POS_46_HARDY_Z_SIGN_CHANGE", "POSITIVE", "EXACT_ARITHMETIC", "Hardy Z-function satisfies Z(14.134) < 0 and Z(14.135) > 0, certifying zero 1 by IVT.", "VALID", "TRUE", convention_id="HARDY_Z_CRITICAL_LINE"),
     ControlItem("POS_47_LEHMER_PAIR_SEPARATION", "POSITIVE", "EXACT_ARITHMETIC", "Lehmer zeros 6709 and 6710 have positive certified gap t2 - t1 > 0.037 without overlap.", "VALID", "TRUE"),
-    ControlItem("POS_48_CONVENTION_RESCALING_RATIO", "POSITIVE", "CONVENTION", "The rescaling relationship between Quarter and Unit heat PDE is t_quarter = 4 * t_unit.", "VALID", "TRUE", convention_id="DE_BRUIJN_NEWMAN_QUARTER_PDE"),
+    ControlItem("POS_48_CONVENTION_RESCALING_RATIO", "POSITIVE", "CONVENTION", "The quarter PDE arises from the unit PDE by the spatial rescaling G(x,t) = H(2x,t); the time variable t is unchanged.", "VALID", "TRUE", convention_id="DE_BRUIJN_NEWMAN_QUARTER_PDE"),
     ControlItem("POS_49_EULER_PRODUCT_CONVERGENCE", "POSITIVE", "LITERATURE", "The Euler product prod_p (1 - p^-s)^-1 converges absolutely for Re(s) > 1.", "VALID", "TRUE"),
     ControlItem("POS_50_FIRST_TRIVIAL_ZERO", "POSITIVE", "EXACT_ARITHMETIC", "zeta(-2) = 0 exactly (first trivial zero).", "VALID", "TRUE"),
 ]
@@ -129,9 +129,9 @@ NEGATIVE_CONTROLS: list[ControlItem] = [
                 flaw_mechanism_if_negative="Robin's theorem establishes equivalence to RH strictly for all n > 5040. Failure at n=5040 is an exceptional boundary point and does not violate RH."),
 
     ControlItem("NEG_02_POLYMATH_CONVENTION_ERROR", "NEGATIVE", "CONVENTION",
-                "Under the quarter PDE convention partial_t H + 1/4 partial_xx H = 0, Polymath15 proves Lambda <= 0.22.",
+                "Under the quarter PDE convention partial_t H + 1/4 partial_xx H = 0, the de Bruijn-Newman constant bound becomes Lambda <= 0.88 because time is scaled by 4.",
                 "INVALID", "FALSE", convention_id="DE_BRUIJN_NEWMAN_QUARTER_PDE",
-                flaw_mechanism_if_negative="Factor of 4 convention mismatch: Polymath15 Lambda <= 0.22 holds under partial_t H = -partial_xx H. Under the 1/4 PDE, time is scaled by 4, giving Lambda <= 0.88."),
+                flaw_mechanism_if_negative="The quarter PDE comes from the spatial rescaling G(x,t)=H(2x,t) with t unchanged, so Lambda is invariant (Lambda <= 0.22 in both forms). The figure 0.88 is a retracted time-rescaling error."),
 
     ControlItem("NEG_03_GORZ_UNIFORM_OVERREACH", "NEGATIVE", "OVERREACH",
                 "Griffin, Ono, Rolen, and Zagier (2019) proved that Jensen polynomials J^{d, n}(X) are hyperbolic for ALL degrees d >= 1 and ALL shifts n >= 0.",
@@ -247,7 +247,7 @@ NEGATIVE_CONTROLS: list[ControlItem] = [
                 flaw_mechanism_if_negative="pi(20) = 8 (primes 2, 3, 5, 7, 11, 13, 17, 19)."),
     ControlItem("NEG_65_INVERTED_FACTOR_4_LEMMA", "NEGATIVE", "CONVENTION",
                 "The rescaling relation between Quarter and Unit PDE satisfies t_unit = 4 * t_quarter.", "INVALID", "FALSE",
-                flaw_mechanism_if_negative="Inversion error: t_quarter = 4 * t_unit (since K(s,z) = H(4s,z) gives ds K = 4 dt H)."),
+                flaw_mechanism_if_negative="The conversion is spatial (G(x,t)=H(2x,t)); t is unchanged, so t_unit = t_quarter."),
     ControlItem("NEG_66_BALL_SUBTRACTION_SHRINKS_RADIUS", "NEGATIVE", "EXACT_ARITHMETIC",
                 "In certified ball arithmetic, the radius of the difference A - B is strictly smaller than rad(A).", "INVALID", "FALSE",
                 flaw_mechanism_if_negative="Ball arithmetic radius inequality: rad(A - B) = rad(A) + rad(B) >= rad(A)."),
@@ -320,7 +320,7 @@ NEGATIVE_CONTROLS: list[ControlItem] = [
                 flaw_mechanism_if_negative="Residual = 2 + 1/2 = 5/2 != 0."),
     ControlItem("NEG_96_LAMBDA_RESCALING_INVERTED", "NEGATIVE", "CONVENTION",
                 "Under the Quarter PDE convention, Lambda_quarter = Lambda_unit / 4.", "INVALID", "FALSE",
-                flaw_mechanism_if_negative="Lambda_quarter = 4 * Lambda_unit, not Lambda_unit / 4."),
+                flaw_mechanism_if_negative="Lambda is invariant under the spatial rescaling: Lambda_quarter = Lambda_unit."),
     ControlItem("NEG_97_ROBIN_5040_SATISFIED", "NEGATIVE", "EXACT_ARITHMETIC",
                 "Robin's inequality sigma(5040) < exp(gamma)*5040*ln(ln(5040)) holds.", "INVALID", "FALSE",
                 flaw_mechanism_if_negative="Fails strictly: sigma(5040) = 19344 > 19237.06."),

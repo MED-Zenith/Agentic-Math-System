@@ -39,18 +39,22 @@ from reinmann.curriculum.milestones import get_milestone_curriculum
 from reinmann.curriculum.pde_validator import validate_pde_convention
 from reinmann.verify.cas_oracle import get_cas_oracle
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="[%(asctime)s] %(levelname)s [%(name)s]: %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout)]
-)
-logger = logging.getLogger("reinmann.soak_runner")
-
 REPORTS_DIR = ROOT / "reports"
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 REPORT_JSON = REPORTS_DIR / "nemotron_soak_report.json"
 REPORT_MD = REPORTS_DIR / "nemotron_soak_live.md"
+REPORT_LOG = REPORTS_DIR / "nemotron_soak_run.log"
 HEARTBEAT_FILE = REPORTS_DIR / "heartbeat_nemotron.txt"
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="[%(asctime)s] %(levelname)s [%(name)s]: %(message)s",
+    handlers=[
+        logging.StreamHandler(sys.stdout),
+        logging.FileHandler(str(REPORT_LOG), mode="w", encoding="utf-8")
+    ]
+)
+logger = logging.getLogger("reinmann.soak_runner")
 
 LEAK_PATTERNS = [
     (r"(?i)\bi must\b", "First-person planning (I must)"),
@@ -209,13 +213,16 @@ def update_live_markdown(data: dict) -> None:
         f"- **Tamamlama (Completion) Token:** `{t_acc.get('completion_tokens', 0):,}`",
         f"- **Toplam Token:** `{t_acc.get('total_tokens', 0):,}`",
         "",
-        "## Monotonik Verim Hunisi (Monotone Yield Funnel)",
+        "## Monotonik Verim Hunisi (Monotone Yield Funnel — Fully Reconciled)",
         f"- **1. Toplam Tur (Rounds Attempted):** `{funnel.get('rounds_attempted', 0)}`",
-        f"- **2. Biçimsel Düzgün (Well-formed, 2-Pass, Leaks = 0):** `{funnel.get('well_formed', 0)}` (Format Rejection: `{data.get('format_rejection_rate_pct', 0.0)}%` - Hedef <= 10%)",
-        f"- **3. CAS Oracle Doğrulaması:** `{funnel.get('oracle_evaluated', 0)}`",
-        f"- **4. Literatür Kaynaklı Eşleşme (Citations Verified):** `{funnel.get('literature_matched', 0)}`",
-        f"- **5. Belirsiz Denemeler (Inconclusive):** `{funnel.get('inconclusive_attempts', 0)}`",
-        f"- **6. Yeni / Özgün Sav İddiası (Novel Promoted):** `{funnel.get('novel_claims_promoted', 0)}` *(Ders kitabı müfredatında beklenen: 0)*",
+        f"- **2. Biçimsel Reddedilen (Format Rejected):** `{funnel.get('format_rejected', 0)}` (Format Rejection: `{data.get('format_rejection_rate_pct', 0.0)}%` - Hedef <= 10%)",
+        f"- **3. Biçimsel Düzgün (Well-formed, 2-Pass, Leaks = 0):** `{funnel.get('well_formed', 0)}`",
+        f"- **4. CAS Oracle Doğrulaması:** `{funnel.get('oracle_evaluated', 0)}`",
+        f"- **5. Literatür Kaynaklı Eşleşme (Citations Verified):** `{funnel.get('literature_matched', 0)}`",
+        f"- **6. İncelenip Onay Bekleyen (Unverified Survived Review):** `{funnel.get('unverified_survived_review', 0)}`",
+        f"- **7. Belirsiz Denemeler (Inconclusive / Review Rejected):** `{funnel.get('inconclusive_attempts', 0)}`",
+        f"- **8. Yeni / Özgün Sav İddiası (Novel Promoted):** `{funnel.get('novel_claims_promoted', 0)}` *(Ders kitabı müfredatında beklenen: 0)*",
+        f"- **Muhasebe Doğrulaması:** `{funnel.get('rounds_attempted', 0)} = {funnel.get('format_rejected', 0)} + {funnel.get('well_formed', 0)}` ve `{funnel.get('well_formed', 0)} = {funnel.get('oracle_evaluated', 0)} + {funnel.get('literature_matched', 0)} + {funnel.get('unverified_survived_review', 0)} + {funnel.get('inconclusive_attempts', 0)} + {funnel.get('novel_claims_promoted', 0)}`",
         "",
         "## Bilgi Kataloğu Durumu (Normalize İlişkisel Şema)",
         f"- **Kayıtlı Kanonik İddia Sayısı (claims):** `{data['catalog_stats'].get('claims_total', 0)}`",
@@ -277,6 +284,15 @@ def run_soak(duration_minutes: int = 60) -> None:
     soak_data: dict = {
         "run_id": run_id,
         "status": "RUNNING",
+        "model_identifier": "nvidia/nemotron-3-ultra-550b-a55b",
+        "model_metadata": {
+            "slot_id": "nemotron-550b",
+            "served_name": "nvidia/nemotron-3-ultra-550b-a55b",
+            "provider": "nvidia_nim",
+            "endpoint": "https://integrate.api.nvidia.com/v1",
+            "family": "nemotron",
+            "parameters": "550B (Nemotron-3-Ultra)"
+        },
         "start_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "target_minutes": duration_minutes,
@@ -293,9 +309,11 @@ def run_soak(duration_minutes: int = 60) -> None:
         },
         "yield_funnel": {
             "rounds_attempted": 0,
+            "format_rejected": 0,
             "well_formed": 0,
             "oracle_evaluated": 0,
             "literature_matched": 0,
+            "unverified_survived_review": 0,
             "inconclusive_attempts": 0,
             "novel_claims_promoted": 0
         },
@@ -351,7 +369,7 @@ def run_soak(duration_minutes: int = 60) -> None:
             f"- Convention ID: {topic.get('convention_id', 'STANDARD')}\n"
             f"- De Bruijn-Newman heat equation convention: partial_t H_t + 1/4 partial_xx H_t = 0.\n"
             f"- Coulomb potential V -> infty does NOT halt root collisions in backward heat flow.\n"
-            f"- Polymath15 upper bound Lambda <= 0.22 applies to unit PDE; rescales to Lambda <= 0.88 under 1/4 PDE.\n\n"
+            f"- Under spatial rescaling G(x,t) = H(2x,t), time t is invariant; de Bruijn-Newman constant Lambda <= 0.22 is identical under both unit PDE and 1/4 PDE.\n\n"
             f"[TARGET PROBLEM]\n"
             f"{topic['prompt']}\n\n"
             f"Present the formal derivation now:"
@@ -400,6 +418,7 @@ def run_soak(duration_minutes: int = 60) -> None:
         # 4. ADIM: Şema ve Kaçak Denetimi
         if not parsed["valid"]:
             soak_data["format_rejected_count"] += 1
+            soak_data["yield_funnel"]["format_rejected"] += 1
             verdict = "FORMAT_REJECTED"
             attempt_status = "FORMAT_REJECTED"
             round_record["adversary_verdict"] = verdict
@@ -507,15 +526,23 @@ def run_soak(duration_minutes: int = 60) -> None:
                     verdict = "NO_GAP"
                     attempt_status = "UNVERIFIED_SURVIVED_REVIEW"
                     verification_scope = "NONE"
+                    soak_data["yield_funnel"]["unverified_survived_review"] += 1
 
             # Check PDE convention if applicable
             pde_check = validate_pde_convention(m_statement, convention_id)
             if not pde_check["valid"]:
                 logger.warning("  [!] PDE Convention mismatch: %s", pde_check["reason"])
+                if verdict == "LITERATURE_CONSISTENT":
+                    soak_data["yield_funnel"]["literature_matched"] -= 1
+                elif verdict == "NO_GAP":
+                    soak_data["yield_funnel"]["unverified_survived_review"] -= 1
+                soak_data["yield_funnel"]["inconclusive_attempts"] += 1
+                verdict = "PDE_MISMATCH"
                 attempt_status = "REVIEW_REJECTED"
                 refutation_kind = None
                 verification_scope = "NONE"
                 refutation_reason = pde_check["reason"]
+                oracle_artifact_hash = None
 
             round_record["adversary_verdict"] = verdict
             round_record["verification_scope"] = verification_scope

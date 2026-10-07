@@ -6,8 +6,8 @@ Implements Sonnet 5.5 Round 8 Audit Directives (B1, B2):
 - Exact sign and rescaling factor definitions:
   * Unit PDE: partial_t H_t = -partial_zz H_t (Rodgers-Tao 2020, Polymath15 2019)
   * Quarter PDE: partial_t H_t + 1/4 partial_xx H_t = 0 (Newman 1976, de Bruijn 1950)
-  * Rescaling relation: K(s, z) = H(4s, z) satisfies Unit PDE if H satisfies Quarter PDE.
-    Therefore, t_quarter = 4 * t_unit and Lambda_quarter = 4 * Lambda_unit.
+  * Rescaling relation: if H satisfies the Unit PDE, G(x, t) = H(2x, t) satisfies the Quarter PDE (spatial rescaling, t unchanged).
+    Therefore t is unchanged and Lambda_quarter = Lambda_unit (the earlier 4x time-rescaling claim is retracted).
 """
 from __future__ import annotations
 from dataclasses import dataclass
@@ -41,7 +41,7 @@ CANONICAL_CONVENTIONS: dict[str, Convention] = {
     "DE_BRUIJN_NEWMAN_QUARTER_PDE": Convention(
         convention_id="DE_BRUIJN_NEWMAN_QUARTER_PDE",
         canonical_pde="partial_t H_t + 1/4 partial_xx H_t = 0",
-        description="Classical spatial rescaling convention (x = 2z; de Bruijn 1950, Csordas-Norfolk-Varga 1986). Used for backward heat root collision witness H_t(x) = x^2 - (t-a)/2.",
+        description="Quarter-PDE form d_t G = -(1/4) d_xx G obtained from the unit PDE d_t H = -d_zz H by the SPATIAL rescaling G(x,t) = H(2x,t) (so zeros of H_0 at z = 2*gamma appear at x = gamma, matching Xi(1/2 + ix)); time t is unchanged, hence Lambda is invariant (Lambda in [0, 0.22] in both forms). The earlier Lambda_q <= 0.88 / t_q = 4 t_u claim is retracted. (de Bruijn 1950, Csordas-Norfolk-Varga 1986.) Also used for the backward heat root collision witness H_t(x) = x^2 - (t-a)/2.",
         source_citation_id="DE_BRUIJN_1950"
     ),
     "MONTGOMERY_GUE_CONJECTURE": Convention(

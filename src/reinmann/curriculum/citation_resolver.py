@@ -36,7 +36,7 @@ CANONICAL_CITATIONS: dict[str, Citation] = {
     "POLYMATH15_2019": Citation(
         citation_id="POLYMATH15_2019",
         authors="D.H.J. Polymath",
-        title="Effective bounds for the de Bruijn-Newman constant",
+        title="Effective approximation of heat flow evolution of the Riemann ξ function, and a new upper bound for the de Bruijn-Newman constant",
         venue="Research in the Mathematical Sciences, Vol. 6, Art. 31",
         year=2019,
         arxiv_id="arXiv:1904.12438",
@@ -149,3 +149,26 @@ def validate_citation_metadata(citation: Citation) -> bool:
     if citation.doi and not re.match(r"^10\.\d{4,9}/[-._;()/:A-Za-z0-9]+$", citation.doi):
         return False
     return True
+
+def compare_citation_metadata(stored: Citation, fetched: dict[str, Any]) -> dict[str, Any]:
+    """Field-by-field comparison between stored citation and upstream fetched metadata."""
+    mismatches = {}
+    if "title" in fetched:
+        clean_stored_title = re.sub(r"\s+", " ", stored.title.strip().lower())
+        clean_fetched_title = re.sub(r"\s+", " ", str(fetched["title"]).strip().lower())
+        if clean_stored_title != clean_fetched_title:
+            mismatches["title"] = {"stored": stored.title, "fetched": fetched["title"]}
+    if "year" in fetched and fetched["year"] is not None:
+        try:
+            if int(fetched["year"]) != stored.year:
+                mismatches["year"] = {"stored": stored.year, "fetched": fetched["year"]}
+        except (ValueError, TypeError):
+            mismatches["year"] = {"stored": stored.year, "fetched": fetched["year"]}
+    if "doi" in fetched and fetched["doi"]:
+        if stored.doi and stored.doi.lower() != str(fetched["doi"]).strip().lower():
+            mismatches["doi"] = {"stored": stored.doi, "fetched": fetched["doi"]}
+    return {
+        "citation_id": stored.citation_id,
+        "is_match": len(mismatches) == 0,
+        "mismatches": mismatches
+    }

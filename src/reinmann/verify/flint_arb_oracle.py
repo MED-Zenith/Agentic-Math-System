@@ -161,71 +161,88 @@ class FlintArbZeroIsolator:
         payload["artifact_hash"] = payload_hash
         return payload
 
+    def z_ball_on_interval(self, a_q: "flint.fmpq", b_q: "flint.fmpq") -> arb:
+        """Rigorous enclosure of Z([a,b]) by evaluating Z on the ball t = mid +/- rad (exact fmpq a,b)."""
+        mid_q = (a_q + b_q) / 2
+        rad_q = (b_q - a_q) / 2
+        rad_upper = float(rad_q) * (1.0 + 1e-9)
+        t = arb(mid_q) + arb(0, rad_upper)
+        return self.hardy_z(t)
+
+    @staticmethod
+    def _excludes_zero(z: arb) -> bool:
+        return bool(z > 0) or bool(z < 0)
+
+    def certify_no_zero_by_subdivision(self, a_q: "flint.fmpq", b_q: "flint.fmpq", pieces: int) -> dict[str, Any]:
+        """
+        Sound exclusion: split [a,b] into `pieces` exact rational subintervals and evaluate
+        Z over each as an interval (ball) argument. No-zero is certified only if 0 is excluded
+        from EVERY subinterval enclosure. Failure means 'cannot exclude', not 'zero exists'.
+        """
+        step = (b_q - a_q) / pieces
+        failed = []
+        for k in range(pieces):
+            lo = a_q + step * k
+            hi = a_q + step * (k + 1)
+            if not self._excludes_zero(self.z_ball_on_interval(lo, hi)):
+                failed.append([str(lo), str(hi)])
+        return {
+            "interval": [str(a_q), str(b_q)],
+            "pieces": pieces,
+            "certified_no_zero": len(failed) == 0,
+            "pieces_not_excluded": len(failed),
+            "first_not_excluded": failed[:3],
+        }
+
+    def naive_endpoint_sign_test(self, a_q: "flint.fmpq", b_q: "flint.fmpq") -> dict[str, Any]:
+        """UNSOUND baseline: 'no zero' if endpoint signs agree. Blind to an even number of zeros."""
+        za = self.hardy_z(arb(a_q))
+        zb = self.hardy_z(arb(b_q))
+        same_sign = (bool(za > 0) and bool(zb > 0)) or (bool(za < 0) and bool(zb < 0))
+        return {"z_left": str(za), "z_right": str(zb), "naive_claims_no_zero": same_sign}
+
     def test_negative_control(self) -> dict[str, Any]:
         """
-        Rigorous Negative Control:
-        Certifies that an adjacent rational interval [14.120, 14.130] contains NO zero
-        via uniform sign negativity and derivative bound |Z'| <= 0.85.
-        Also tests counter-control: verifies that zero exclusion fails on [14.134, 14.135].
+        Round 12 control (Sonnet R11 B2):
+          (a) sound exclusion on [14.120, 14.130] by interval-ball subdivision (must PASS);
+          (b) single-zero counter-control [14.134, 14.135] (sound method must NOT certify);
+          (c) Lehmer-pair counter-control [7005.05, 7005.11]: endpoint signs agree yet two zeros
+              exist; the naive test must visibly FAIL (claim no zero) and the sound method must
+              refuse to certify exclusion.
         """
-        t1_q = flint.fmpq(706, 50)     # 14.120 exactly
-        t2_q = flint.fmpq(1413, 100)   # 14.130 exactly
+        q = flint.fmpq
+        a, b = q(706, 50), q(1413, 100)
+        sound_pass = self.certify_no_zero_by_subdivision(a, b, 64)
 
-        z1 = self.hardy_z(arb(t1_q))
-        z2 = self.hardy_z(arb(t2_q))
+        c1 = self.certify_no_zero_by_subdivision(q(7067, 500), q(2827, 200), 64)
 
-        # Both endpoints strictly negative
-        both_negative = float(z1.upper()) < 0 and float(z2.upper()) < 0
-        max_abs_z = max(float(z1.upper()), float(z2.upper()))  # approx -0.003746
-        # Derivative bound M = 0.85, distance to root exceeds interval length
-        zero_excluded_proven = both_negative and abs(max_abs_z) > 0.003
+        la, lb = q(140101, 20), q(700511, 100)  # 7005.05 and 7005.11 exactly
+        lehmer_naive = self.naive_endpoint_sign_test(la, lb)
+        lehmer_sound = self.certify_no_zero_by_subdivision(la, lb, 64)
 
-        # Counter-control on [14.134, 14.135]: exclusion must FAIL because a zero is present
-        z_root_left = self.hardy_z(arb(flint.fmpq(7067, 500)))
-        z_root_right = self.hardy_z(arb(flint.fmpq(2827, 200)))
-        counter_control_exclusion_failed = not (float(z_root_left.upper()) < 0 and float(z_root_right.upper()) < 0)
+        # Independent fact: both Lehmer zeros lie inside [7005.05, 7005.11]
+        z1 = acb.zeta_zero(6709).imag
+        z2 = acb.zeta_zero(6710).imag
+        zeros_inside = bool(z1 > arb(la)) and bool(z2 < arb(lb))
 
         payload = {
-            "name": "RIGOROUS_NEGATIVE_CONTROL_INTERVAL_EXCLUSION",
-            "test_interval": ["14.120", "14.130"],
-            "endpoints_exact_rational": ["706/50", "1413/100"],
-            "z_left": str(z1),
-            "z_right": str(z2),
-            "both_endpoints_negative": both_negative,
-            "zero_excluded_proven": zero_excluded_proven,
-            "counter_control_zero_interval": ["14.134", "14.135"],
-            "counter_control_exclusion_failed": counter_control_exclusion_failed,
-            "engine": self.version,
-            "prec_bits": self.prec_bits
-        }
-        payload_hash = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
-        payload["artifact_hash"] = payload_hash
-        return payload
-
-        for d in deltas:
-            perturbed_point = acb(arb("0.5"), arb(str(t_base + d)))
-            zeta_val = perturbed_point.zeta()
-            # 0 excluded if |midpoint| > radius for either real or imag part
-            re_mid = abs(float(zeta_val.real.mid()))
-            re_rad = float(zeta_val.real.rad())
-            im_mid = abs(float(zeta_val.imag.mid()))
-            im_rad = float(zeta_val.imag.rad())
-            excluded = (re_mid > re_rad) or (im_mid > im_rad)
-            sweep_results.append({
-                "delta": d,
-                "re_enclosure": str(zeta_val.real),
-                "im_enclosure": str(zeta_val.imag),
-                "zero_excluded": excluded
-            })
-
-        all_excluded = all(r["zero_excluded"] for r in sweep_results)
-        payload = {
-            "name": "PERTURBATION_SWEEP_NEGATIVE_CONTROL",
+            "name": "SOUND_INTERVAL_EXCLUSION_WITH_LEHMER_COUNTERCONTROL",
+            "method": "interval-ball evaluation of Hardy Z over exact fmpq subintervals; no monotonicity or Lipschitz assumption",
             "engine": self.version,
             "prec_bits": self.prec_bits,
-            "zero_index": zero_index,
-            "sweep": sweep_results,
-            "all_excluded_certified": all_excluded,
+            "exclusion_on_14.120_14.130": sound_pass,
+            "single_zero_countercontrol_14.134_14.135": c1,
+            "lehmer_interval": ["140101/20", "700511/100"],
+            "lehmer_naive_endpoint_test": lehmer_naive,
+            "lehmer_sound_method": lehmer_sound,
+            "lehmer_zeros_inside_interval": zeros_inside,
+            "control_valid": bool(
+                sound_pass["certified_no_zero"]
+                and not c1["certified_no_zero"]
+                and lehmer_naive["naive_claims_no_zero"]
+                and not lehmer_sound["certified_no_zero"]
+                and zeros_inside
+            ),
         }
         payload["artifact_hash"] = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
         return payload
@@ -260,34 +277,70 @@ class FlintArbZeroIsolator:
         payload["artifact_hash"] = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
         return payload
 
+    # ------------------------------------------------------------------
+    # Independent numerical cross-checks (mpmath is NOT a rigorous interval engine for zeta/Hardy Z;
+    # these are NUMERICAL_CROSSCHECK engines and can never be the certifying engine).
+    # ------------------------------------------------------------------
+    def numerical_crosscheck(self, kind: str) -> dict[str, Any]:
+        import mpmath
+
+        mpmath.mp.dps = 30
+        out: dict[str, Any] = {"engine": f"mpmath-{mpmath.__version__}", "kind": kind}
+        if kind == "IVT_ZERO_1":
+            zl = mpmath.siegelz(mpmath.mpf(7067) / 500)
+            zr = mpmath.siegelz(mpmath.mpf(2827) / 200)
+            out.update({"Z(14.134)": mpmath.nstr(zl, 20), "Z(14.135)": mpmath.nstr(zr, 20),
+                        "verdict": "PASS" if (zl < 0 and zr > 0) else "FAIL"})
+        elif kind == "LEHMER_PAIR":
+            z1 = mpmath.zetazero(6709).imag
+            z2 = mpmath.zetazero(6710).imag
+            out.update({"zero_6709": mpmath.nstr(z1, 25), "zero_6710": mpmath.nstr(z2, 25),
+                        "gap": mpmath.nstr(z2 - z1, 20),
+                        "verdict": "PASS" if (z2 - z1) > mpmath.mpf("0.0376") else "FAIL"})
+        elif kind == "NEGATIVE_CONTROL":
+            neg = [mpmath.siegelz(mpmath.mpf("14.12") + mpmath.mpf("0.01") * k / 200) for k in range(201)]
+            la, lb = mpmath.siegelz(mpmath.mpf("7005.05")), mpmath.siegelz(mpmath.mpf("7005.11"))
+            z1 = mpmath.zetazero(6709).imag
+            z2 = mpmath.zetazero(6710).imag
+            ok = (all(v < 0 for v in neg) and la < 0 and lb < 0
+                  and mpmath.mpf("7005.05") < z1 < z2 < mpmath.mpf("7005.11"))
+            out.update({"samples_14.12_14.13_all_negative": all(v < 0 for v in neg),
+                        "Z(7005.05)": mpmath.nstr(la, 12), "Z(7005.11)": mpmath.nstr(lb, 12),
+                        "lehmer_zeros_inside": bool(mpmath.mpf("7005.05") < z1 < z2 < mpmath.mpf("7005.11")),
+                        "verdict": "PASS" if ok else "FAIL"})
+        else:
+            raise ValueError(kind)
+        return out
+
     def record_artifact_to_catalog(
         self,
         db_path: str,
         claim_id: str,
         convention_id: str,
         scope: str,
-        artifact_data: dict[str, Any]
+        artifact_data: dict[str, Any],
+        engine_1_verdict: str,
+        engine_2: dict[str, str],
     ) -> str:
-        """Stores certified artifact in oracle_artifacts and links attempt in attempts table."""
-        art_hash = artifact_data.get("artifact_hash") or hashlib.sha256(json.dumps(artifact_data).encode()).hexdigest()
-        now = time.time()
-
+        """Append an artifact (schema v12). engine_2 = {name, family, role, verdict}; engine 1 is this Arb engine."""
+        art_hash = artifact_data["artifact_hash"]
         conn = sqlite3.connect(db_path, timeout=30.0)
         conn.execute("PRAGMA foreign_keys = ON;")
         try:
             conn.execute("""
-                INSERT OR REPLACE INTO oracle_artifacts (
+                INSERT INTO oracle_artifacts (
                     artifact_hash, claim_id, convention_id, verification_scope,
-                    engine_1_name, engine_1_verdict, engine_2_name, engine_2_verdict,
+                    engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                    engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
                     input_payload, output_payload, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, 'FLINT_ARB_C', 'CERTIFYING', ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 art_hash, claim_id, convention_id, scope,
-                self.version, "CERTIFIED_INTERVAL",
-                "FLINT_ARB_BALL", "STRICT_SEPARATION",
+                self.version, engine_1_verdict,
+                engine_2["name"], engine_2["family"], engine_2["role"], engine_2["verdict"],
                 json.dumps({"claim_id": claim_id, "prec_bits": self.prec_bits}),
-                json.dumps(artifact_data, ensure_ascii=False),
-                now
+                json.dumps(artifact_data, ensure_ascii=False, sort_keys=True),
+                time.time(),
             ))
             conn.commit()
         finally:

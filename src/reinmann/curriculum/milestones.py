@@ -6,7 +6,7 @@ Directly addresses Claude Sonnet 5.5 Round 8 Audit (B1, B2, B3):
    - Every milestone topic links to canonical `conventions` and verified `citations`.
    - Unit PDE convention: partial_t H = -partial_zz H (Rodgers-Tao 2020, Polymath15 2019).
    - Quarter PDE convention: partial_t H + 1/4 partial_xx H = 0 (Newman 1976, de Bruijn 1950).
-   - Conversion rule: t_quarter = 4 * t_unit => Lambda_quarter = 4 * Lambda_unit.
+   - Conversion rule: G(x,t) = H(2x,t) (spatial); t unchanged => Lambda_quarter = Lambda_unit.
 2. Verified Metadata:
    - Resolvable citations with correct DOIs and arXiv IDs (arXiv:1801.05914, arXiv:1904.12438, etc.).
 3. Strict Scoping:

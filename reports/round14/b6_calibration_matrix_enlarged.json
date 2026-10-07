@@ -1,6 +1,6 @@
 {
   "protocol": "Pre-declared exact Clopper-Pearson 1-sided 95% binomial upper bound on False Accept Rate",
-  "git_commit_hash": "de5213180959d21c50e9f8b9aeb7ce9f9e5b2589",
+  "git_commit_hash": "b10676c3980383f8e6f7b1561d237abfdb0ee70c",
   "class_1_deterministic_negatives": {
     "sample_size": 65,
     "false_accepts": 0,

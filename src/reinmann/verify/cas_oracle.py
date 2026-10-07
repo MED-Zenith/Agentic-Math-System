@@ -74,19 +74,39 @@ class CASOracle:
     ) -> None:
         if not self.db_path.exists():
             return
+
+        def _norm(v: str) -> str:
+            return "PASS" if v.startswith("PASS") else ("FAIL" if v.startswith("FAIL") else "INCONCLUSIVE")
+
         try:
-            conn = sqlite3.connect(str(self.db_path))
+            conn = sqlite3.connect(str(self.db_path), timeout=30.0)
             conn.execute("PRAGMA foreign_keys = ON;")
+            
+            # If artifact already exists, do nothing (immutable append-only table)
+            if conn.execute("SELECT 1 FROM oracle_artifacts WHERE artifact_hash = ?", (artifact_hash,)).fetchone():
+                conn.close()
+                return
+
+            # Check if claim exists and verify convention_id
+            claim_row = conn.execute("SELECT convention_id FROM claims WHERE claim_id = ?", (claim_registry_id,)).fetchone()
+            if not claim_row:
+                conn.close()
+                return
+            if convention_id != claim_row[0]:
+                convention_id = claim_row[0]
+
             cur = conn.cursor()
             cur.execute("""
-                INSERT OR REPLACE INTO oracle_artifacts (
-                    artifact_hash, claim_registry_id, convention_id, verification_scope,
-                    engine_1_name, engine_1_verdict, engine_2_name, engine_2_verdict,
+                INSERT INTO oracle_artifacts (
+                    artifact_hash, claim_id, convention_id, verification_scope,
+                    engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                    engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
                     input_payload, output_payload, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, 'SYMPY_CAS', 'SYMBOLIC', ?, ?, 'FLOAT_NUMPY', 'NUMERICAL_CROSSCHECK', ?, ?, ?, ?)
             """, (
                 artifact_hash, claim_registry_id, convention_id, verification_scope,
-                engine_1_name, engine_1_verdict, engine_2_name, engine_2_verdict,
+                engine_1_name, _norm(engine_1_verdict),
+                engine_2_name, _norm(engine_2_verdict),
                 json.dumps(input_payload, ensure_ascii=False),
                 json.dumps(output_payload, ensure_ascii=False),
                 time.time()
@@ -125,7 +145,7 @@ class CASOracle:
             e1_verdict = f"ERROR_{e}"
 
         # Engine 2: Arb / python-flint ball arithmetic
-        engine_2_name = f"Flint-Arb-{flint.__version__}" if HAS_FLINT else "mpmath.iv"
+        engine_2_name = f"float-residual-numpy (arb-wrapped, NOT interval-certified; python-flint {flint.__version__})" if HAS_FLINT else "mpmath.iv (NOT rigorous)"
         e2_pass = True
         enclosure_res = "[0 +/- 0]"
 
@@ -209,7 +229,7 @@ class CASOracle:
         claim_id = f"ROBIN_ARITHMETIC_EVAL_N_{n}"
         convention_id = "STANDARD_ROBIN_CRITERION"
         engine_1_name = f"SymPy-{sp.__version__}"
-        engine_2_name = f"Flint-Arb-{flint.__version__}" if HAS_FLINT else "mpmath.iv"
+        engine_2_name = f"float-residual-numpy (arb-wrapped, NOT interval-certified; python-flint {flint.__version__})" if HAS_FLINT else "mpmath.iv (NOT rigorous)"
 
         # Engine 1: Exact integer arithmetic
         sigma_val = int(sp.divisor_sigma(n))

@@ -34,7 +34,7 @@ def validate_pde_convention(text: str, convention_id: str) -> dict[str, Any]:
         }
 
     # Check Quarter vs Unit mismatch
-    has_quarter_factor = bool(re.search(r"(?:1/4|0\.25|¼)\s*(?:partial_|H''|\partial)", text, re.IGNORECASE) or
+    has_quarter_factor = bool(re.search(r"(?:1/4|0\.25|¼)\s*(?:partial_|H''|\\partial)", text, re.IGNORECASE) or
                              re.search(r"partial_t.*1/4", text, re.IGNORECASE))
 
     if convention_id in ("RODGERS_TAO_UNIT_PDE", "POLYMATH15_UNIT_PDE"):
