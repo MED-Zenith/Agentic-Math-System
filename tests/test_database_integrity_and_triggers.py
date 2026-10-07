@@ -884,6 +884,61 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
             finally:
                 conn.execute("ROLLBACK TO test_34_sp;")
 
+    def test_35_register_reuses_existing_claim_id_with_attempts(self):
+        """R16 soak finding: register() under an existing claim id with a NEW statement text
+        (so the text_hash lookup misses) must reuse the existing claim row. The pre-fix
+        INSERT OR IGNORE path tripped trg_claims_no_replace — BEFORE INSERT triggers fire
+        before conflict resolution — and crashed the live soak in round 1."""
+        import shutil
+        import tempfile
+
+        from reinmann.catalog.lemma_catalog import LemmaCatalog
+
+        tmp_dir = tempfile.mkdtemp(prefix="reinmann_register_reuse_")
+        tmp_db = Path(tmp_dir) / "catalog_copy.db"
+        shutil.copy2(self.cat.db_path, tmp_db)
+        try:
+            cat = LemmaCatalog(db_path=tmp_db)
+            claim_id = "M0_01_HARDY_INFINITY_ZEROS"
+            with cat._connect() as conn:
+                row = conn.execute("SELECT claim_id FROM claims WHERE claim_id = ?;", (claim_id,)).fetchone()
+                self.assertIsNotNone(row, "regression target claim missing from catalog")
+                before = conn.execute(
+                    "SELECT COUNT(*) AS n FROM attempts WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()["n"]
+                self.assertGreater(before, 0)
+                before_status = conn.execute(
+                    "SELECT claim_status FROM claims WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()["claim_status"]
+
+            result = cat.register(
+                lemma_id="MILESTONE_TEST_REUSE_R99",
+                statement="Reused-claim regression statement, never registered before.",
+                claim_registry_id=claim_id,
+                attempt_status="REVIEW_REJECTED",
+                verification_scope="NONE",
+                run_id="TEST_RUN_REUSE",
+            )
+            self.assertIsNotNone(result)
+
+            with cat._connect() as conn:
+                after = conn.execute(
+                    "SELECT COUNT(*) AS n FROM attempts WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()["n"]
+                after_status = conn.execute(
+                    "SELECT claim_status FROM claims WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()["claim_status"]
+                new_attempt = conn.execute(
+                    "SELECT attempt_status FROM attempts WHERE attempt_id = ?;",
+                    ("ATTEMPT_MILESTONE_TEST_REUSE_R99",),
+                ).fetchone()
+            self.assertEqual(after, before + 1, "new attempt must be recorded against the reused claim")
+            self.assertEqual(after_status, before_status, "reuse must not alter the existing claim status")
+            self.assertIsNotNone(new_attempt)
+            self.assertEqual(new_attempt["attempt_status"], "REVIEW_REJECTED")
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
 if __name__ == "__main__":
     unittest.main()
 

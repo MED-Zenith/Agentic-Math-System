@@ -275,26 +275,34 @@ class LemmaCatalog:
                 VALUES (?, 'N/A', 'Auto-registered convention', 'CANONICAL');
             """, (convention,))
 
-            # 1. Canonical Claims lookup by text_hash
+            # 1. Canonical Claims lookup by text_hash, then by claim_id
             existing_claim = conn.execute("SELECT claim_id FROM claims WHERE text_hash = ?;", (full_text_hash,)).fetchone()
             if existing_claim:
                 target_claim_id = existing_claim["claim_id"]
             else:
-                target_claim_id = claim_id
-                wants_known = claim_status in ("KNOWN_THEOREM", "KNOWN_CONDITIONAL")
-                conn.execute("""
-                    INSERT OR IGNORE INTO claims (
-                        claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?);
-                """, (target_claim_id, clean_stmt, full_text_hash, convention, "OPEN" if wants_known else claim_status, now, now))
-                if citation_ids:
-                    for cit_id in citation_ids:
-                        conn.execute("INSERT OR IGNORE INTO claim_citations (claim_id, citation_id) VALUES (?, ?);", (target_claim_id, cit_id))
-                if wants_known:
+                existing_by_id = conn.execute("SELECT claim_id FROM claims WHERE claim_id = ?;", (claim_id,)).fetchone()
+                if existing_by_id:
+                    # Reuse the existing claim row. INSERT OR IGNORE cannot be used here:
+                    # BEFORE INSERT triggers fire before conflict resolution, so
+                    # trg_claims_no_replace aborts the statement when the claim id already
+                    # exists with attempts/artifacts (found live by the R16 soak run).
+                    target_claim_id = existing_by_id["claim_id"]
+                else:
+                    target_claim_id = claim_id
+                    wants_known = claim_status in ("KNOWN_THEOREM", "KNOWN_CONDITIONAL")
+                    conn.execute("""
+                        INSERT OR IGNORE INTO claims (
+                            claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?);
+                    """, (target_claim_id, clean_stmt, full_text_hash, convention, "OPEN" if wants_known else claim_status, now, now))
                     if citation_ids:
-                        conn.execute("UPDATE claims SET claim_status = ?, updated_at = ? WHERE claim_id = ?;", (claim_status, now, target_claim_id))
-                    else:
-                        logger.warning("Claim %s requested %s without citations; stored as OPEN.", target_claim_id, claim_status)
+                        for cit_id in citation_ids:
+                            conn.execute("INSERT OR IGNORE INTO claim_citations (claim_id, citation_id) VALUES (?, ?);", (target_claim_id, cit_id))
+                    if wants_known:
+                        if citation_ids:
+                            conn.execute("UPDATE claims SET claim_status = ?, updated_at = ? WHERE claim_id = ?;", (claim_status, now, target_claim_id))
+                        else:
+                            logger.warning("Claim %s requested %s without citations; stored as OPEN.", target_claim_id, claim_status)
 
             # 2. Record attempt in attempts table
             attempt_id = f"ATTEMPT_{lemma_id}"
