@@ -26,6 +26,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Generator, Iterable
 
+from reinmann.catalog.schema_v12 import apply_core_schema
+
 logger = logging.getLogger("reinmann.catalog")
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[3] / "data" / "knowledge_catalog.db"
@@ -73,6 +75,7 @@ class LemmaCatalog:
     def _connect(self) -> Generator[sqlite3.Connection, None, None]:
         conn = sqlite3.connect(str(self.db_path), timeout=30.0, check_same_thread=False)
         conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA recursive_triggers = ON;")
         conn.row_factory = sqlite3.Row
         try:
             yield conn
@@ -84,114 +87,10 @@ class LemmaCatalog:
             conn.execute("PRAGMA journal_mode = WAL;")
             conn.execute("PRAGMA synchronous = NORMAL;")
             conn.execute("PRAGMA foreign_keys = ON;")
+            conn.execute("PRAGMA recursive_triggers = ON;")
 
-            # 1. CONVENTIONS TABLE
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS conventions (
-                    convention_id TEXT PRIMARY KEY,
-                    canonical_pde TEXT NOT NULL,
-                    description TEXT NOT NULL,
-                    source_citation_id TEXT
-                );
-            """)
-
-            # 2. CITATIONS TABLE
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS citations (
-                    citation_id TEXT PRIMARY KEY,
-                    authors TEXT NOT NULL,
-                    title TEXT NOT NULL,
-                    venue TEXT NOT NULL,
-                    year INTEGER NOT NULL,
-                    arxiv_id TEXT,
-                    doi TEXT,
-                    url TEXT
-                );
-            """)
-
-            # 3. CLAIMS TABLE
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS claims (
-                    claim_id TEXT PRIMARY KEY,
-                    canonical_statement TEXT NOT NULL,
-                    text_hash TEXT NOT NULL UNIQUE,
-                    convention_id TEXT NOT NULL REFERENCES conventions(convention_id) ON DELETE RESTRICT,
-                    claim_status TEXT NOT NULL CHECK(claim_status IN ('KNOWN_THEOREM', 'KNOWN_CONDITIONAL', 'OPEN', 'FALSE_KNOWN')),
-                    citation_ids_json TEXT NOT NULL DEFAULT '[]',
-                    created_at REAL NOT NULL,
-                    updated_at REAL NOT NULL
-                );
-            """)
-
-            # 4. ORACLE ARTIFACTS TABLE
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS oracle_artifacts (
-                    artifact_hash TEXT PRIMARY KEY,
-                    claim_id TEXT,
-                    convention_id TEXT,
-                    verification_scope TEXT NOT NULL,
-                    engine_1_name TEXT NOT NULL,
-                    engine_1_verdict TEXT NOT NULL,
-                    engine_2_name TEXT NOT NULL,
-                    engine_2_verdict TEXT NOT NULL,
-                    input_payload TEXT NOT NULL,
-                    output_payload TEXT NOT NULL,
-                    created_at REAL NOT NULL
-                );
-            """)
-
-            # 5. ATTEMPTS TABLE
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS attempts (
-                    attempt_id TEXT PRIMARY KEY,
-                    claim_id TEXT NOT NULL REFERENCES claims(claim_id) ON DELETE RESTRICT,
-                    run_id TEXT NOT NULL,
-                    round_idx INTEGER NOT NULL,
-                    attempt_status TEXT NOT NULL CHECK(attempt_status IN (
-                        'ORACLE_VERIFIED', 'INTERVAL_CERTIFIED', 'FORMALLY_VERIFIED',
-                        'REFUTED', 'REVIEW_REJECTED', 'INCONCLUSIVE',
-                        'LITERATURE_CONSISTENT', 'UNVERIFIED_SURVIVED_REVIEW'
-                    )),
-                    verification_scope TEXT NOT NULL CHECK(verification_scope IN (
-                        'EXACT_ARITHMETIC', 'SYMBOLIC_IDENTITY', 'INTERVAL_CERTIFIED',
-                        'FLOAT_HEURISTIC', 'LITERATURE_MATCH', 'NONE'
-                    )),
-                    oracle_artifact_hash TEXT REFERENCES oracle_artifacts(artifact_hash) ON DELETE RESTRICT,
-                    lean4_proof_hash TEXT,
-                    refutation_reason TEXT,
-                    refutation_kind TEXT,
-                    derivation_text TEXT NOT NULL,
-                    timestamp REAL NOT NULL,
-                    CHECK(NOT (attempt_status = 'LITERATURE_CONSISTENT' AND verification_scope != 'LITERATURE_MATCH')),
-                    CHECK(NOT (verification_scope = 'LITERATURE_MATCH' AND attempt_status != 'LITERATURE_CONSISTENT')),
-                    CHECK(NOT (attempt_status = 'ORACLE_VERIFIED' AND verification_scope NOT IN ('EXACT_ARITHMETIC', 'SYMBOLIC_IDENTITY', 'INTERVAL_CERTIFIED'))),
-                    CHECK(NOT (attempt_status = 'INTERVAL_CERTIFIED' AND verification_scope != 'INTERVAL_CERTIFIED')),
-                    CHECK(NOT (attempt_status IN ('ORACLE_VERIFIED', 'INTERVAL_CERTIFIED') AND (oracle_artifact_hash IS NULL OR length(oracle_artifact_hash) = 0))),
-                    CHECK(NOT (attempt_status = 'FORMALLY_VERIFIED' AND (lean4_proof_hash IS NULL OR length(lean4_proof_hash) = 0))),
-                    CHECK(NOT (attempt_status = 'REFUTED' AND (refutation_kind IS NULL OR refutation_kind IN ('', 'NONE', 'DEDUCTIVE_GAP') OR oracle_artifact_hash IS NULL)))
-                );
-            """)
-
-            # 6. CROSS-TABLE INTEGRITY TRIGGERS
-            conn.execute("""
-                CREATE TRIGGER IF NOT EXISTS trg_prevent_refute_known_theorems_insert
-                BEFORE INSERT ON attempts
-                FOR EACH ROW
-                WHEN (SELECT claim_status FROM claims WHERE claim_id = NEW.claim_id) IN ('KNOWN_THEOREM', 'KNOWN_CONDITIONAL') AND NEW.attempt_status = 'REFUTED'
-                BEGIN
-                    SELECT RAISE(ABORT, 'Cannot record attempt_status = REFUTED for KNOWN_THEOREM or KNOWN_CONDITIONAL without valid counterexample artifact');
-                END;
-            """)
-
-            conn.execute("""
-                CREATE TRIGGER IF NOT EXISTS trg_prevent_refute_known_theorems_update
-                BEFORE UPDATE ON attempts
-                FOR EACH ROW
-                WHEN (SELECT claim_status FROM claims WHERE claim_id = NEW.claim_id) IN ('KNOWN_THEOREM', 'KNOWN_CONDITIONAL') AND NEW.attempt_status = 'REFUTED'
-                BEGIN
-                    SELECT RAISE(ABORT, 'Cannot record attempt_status = REFUTED for KNOWN_THEOREM or KNOWN_CONDITIONAL without valid counterexample artifact');
-                END;
-            """)
+            # CORE TABLES + TRIGGERS: single source of truth (schema v12)
+            apply_core_schema(conn)
 
             # 6. COMPATIBILITY LEMMAS TABLE (Maintains existing queries)
             conn.execute("""
@@ -354,9 +253,10 @@ class LemmaCatalog:
             attempt_status = "REVIEW_REJECTED"
             refutation_kind = refutation_kind or "DEDUCTIVE_GAP"
 
-        # Guard: Inconclusive / review rejected must have scope NONE
-        if attempt_status in ("INCONCLUSIVE", "REVIEW_REJECTED", "UNVERIFIED_SURVIVED_REVIEW"):
+        # Guard: Inconclusive / review rejected must have scope NONE and no oracle artifact
+        if attempt_status in ("INCONCLUSIVE", "REVIEW_REJECTED", "UNVERIFIED_SURVIVED_REVIEW") or verification_scope == "NONE":
             verification_scope = "NONE"
+            oracle_artifact_hash = None
 
         # Parse round_idx if available
         round_idx = 1
@@ -381,14 +281,20 @@ class LemmaCatalog:
                 target_claim_id = existing_claim["claim_id"]
             else:
                 target_claim_id = claim_id
+                wants_known = claim_status in ("KNOWN_THEOREM", "KNOWN_CONDITIONAL")
                 conn.execute("""
                     INSERT OR IGNORE INTO claims (
                         claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at
                     ) VALUES (?, ?, ?, ?, ?, ?, ?);
-                """, (target_claim_id, clean_stmt, full_text_hash, convention, claim_status, now, now))
+                """, (target_claim_id, clean_stmt, full_text_hash, convention, "OPEN" if wants_known else claim_status, now, now))
                 if citation_ids:
                     for cit_id in citation_ids:
                         conn.execute("INSERT OR IGNORE INTO claim_citations (claim_id, citation_id) VALUES (?, ?);", (target_claim_id, cit_id))
+                if wants_known:
+                    if citation_ids:
+                        conn.execute("UPDATE claims SET claim_status = ?, updated_at = ? WHERE claim_id = ?;", (claim_status, now, target_claim_id))
+                    else:
+                        logger.warning("Claim %s requested %s without citations; stored as OPEN.", target_claim_id, claim_status)
 
             # 2. Record attempt in attempts table
             attempt_id = f"ATTEMPT_{lemma_id}"

@@ -1,0 +1,35 @@
+{
+  "n_5040_finite_exception": {
+    "n": 5040,
+    "sigma": 19344,
+    "threshold_approx": 19237.059,
+    "surplus": 106.941,
+    "status": "EXACT_ARITHMETIC_EXCEPTION (Largest known exception to Robin inequality)"
+  },
+  "n_5041_arithmetic": {
+    "n": 5041,
+    "prime_factorization": "71^2",
+    "sigma_exact": 5113,
+    "threshold_enclosure": "[19241.087346741726876224361962391242159269082527919432999979834384 +/- 6.61e-61]",
+    "ratio_exact_enclosure": "[0.26573342284971395183443881554471914596831334386052805561861376119 +/- 4.11e-66]",
+    "ratio_rounded_3dec": 0.266,
+    "ratio_verdict": "sigma(5041) / (e^gamma * n * ln(ln(n))) = 5113 / 19241.087 = 0.266 (corrected from 0.315)"
+  },
+  "claim_splitting_architecture": {
+    "finite_computation_claim": {
+      "claim_id": "ROBIN_FINITE_EXCEPTION_5040",
+      "statement": "The integer n = 5040 satisfies sigma(5040) = 19344 > exp(gamma) * 5040 * ln(ln(5040)).",
+      "claim_status": "OPEN",
+      "attempt_status": "ORACLE_VERIFIED",
+      "scope": "EXACT_ARITHMETIC"
+    },
+    "literature_equivalence_claim": {
+      "claim_id": "ROBIN_1984_EQUIVALENCE",
+      "statement": "The Riemann Hypothesis is true if and only if sigma(n) < exp(gamma) * n * ln(ln(n)) for all n > 5040 (Robin 1984).",
+      "claim_status": "KNOWN_THEOREM",
+      "attempt_status": "LITERATURE_CONSISTENT",
+      "scope": "LITERATURE_MATCH",
+      "citation": "ROBIN_1984"
+    }
+  }
+}

@@ -1,23 +1,30 @@
 """
 tests/test_database_integrity_and_triggers.py — Exhaustive Unit Test Matrix for SQLite Constraints & Triggers
 
-Implements Claude Sonnet 5.5 Round 9 and Round 10 Audit Directives (D-1 through D-6):
+Implements Claude Sonnet 5.5 Round 9, Round 10, and Round 11 Audit Directives (D-1 to D-6, B4/B5):
 - Negative tests for all CHECK constraints on `attempts` and `oracle_artifacts`.
 - Negative tests for composite foreign key (oracle_artifact_hash, claim_id, verification_scope).
 - Negative tests for junction table `claim_citations` and FK `conventions.source_citation_id`.
 - Negative tests for engine_family constraint (`engine_1_family != engine_2_family`).
-- Negative tests for append-only `oracle_artifacts` (immutable UPDATE and DELETE).
+- Negative tests for append-only `oracle_artifacts` (immutable UPDATE, DELETE, and INSERT OR REPLACE).
 - Negative tests for multi-way triggers:
-  * `trg_prevent_refute_known_theorems_insert` on attempts INSERT
-  * `trg_prevent_refute_known_theorems_update` on attempts UPDATE (attempt_status)
-  * `trg_prevent_attempts_claim_reassign_to_known` on attempts UPDATE (claim_id)
-  * `trg_prevent_known_claim_with_refuted_attempts` on claims UPDATE (claim_status)
-  * `trg_prevent_known_claim_without_citations` on claims UPDATE (claim_status)
-  * `trg_prevent_claims_convention_update` on claims UPDATE (convention_id)
-  * `trg_prevent_claims_statement_update` on claims UPDATE (canonical_statement / text_hash)
-  * `trg_oracle_artifacts_convention_match_insert` on oracle_artifacts INSERT
-  * `trg_attempts_verdict_linkage_insert` on attempts INSERT
-  * `trg_attempts_verdict_linkage_update` on attempts UPDATE
+  1. `trg_prevent_known_claim_insert` on claims INSERT
+  2. `trg_prevent_refute_known_theorems_insert` on attempts INSERT
+  3. `trg_prevent_refute_known_theorems_update` on attempts UPDATE (attempt_status)
+  4. `trg_prevent_attempts_claim_reassign_to_known` on attempts UPDATE (claim_id)
+  5. `trg_prevent_known_claim_with_refuted_attempts` on claims UPDATE (claim_status)
+  6. `trg_prevent_known_claim_without_citations` on claims UPDATE (claim_status)
+  7. `trg_prevent_claims_convention_update` on claims UPDATE (convention_id)
+  8. `trg_prevent_claims_statement_update` on claims UPDATE (canonical_statement / text_hash)
+  9. `trg_oracle_artifacts_convention_match_insert` on oracle_artifacts INSERT
+  10. `trg_oracle_artifacts_no_replace` on oracle_artifacts INSERT
+  11. `trg_attempts_verdict_linkage_insert` on attempts INSERT
+  12. `trg_attempts_verdict_linkage_update` on attempts UPDATE
+  13. `trg_attempts_refuted_requires_fail_insert` & `update` on attempts
+  14. `trg_attempts_formal_requires_verified_proof_insert` & `update` on attempts
+  15. `trg_lean_proofs_status_downgrade_guard` on lean_proofs UPDATE
+  16. `trg_claim_citations_prevent_orphan_delete` on claim_citations DELETE
+  17. `trg_claim_citations_immutable_update` on claim_citations UPDATE
 """
 from __future__ import annotations
 
@@ -118,14 +125,17 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
                     VALUES (?, 'Temporary test claim', ?, 'STANDARD', 'OPEN', 1000.0, 1000.0);
                 """, (temp_cid, temp_thash))
 
-                art_hash = "art_hash_test_counterexample"
+                art_hash = "art_hash_test_counterexample_fail"
                 conn.execute("""
                     INSERT INTO oracle_artifacts (
                         artifact_hash, claim_id, convention_id, verification_scope,
-                        engine_1_name, engine_1_family, engine_1_verdict,
-                        engine_2_name, engine_2_family, engine_2_verdict,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
                         input_payload, output_payload, created_at
-                    ) VALUES (?, ?, 'STANDARD', 'EXACT_ARITHMETIC', 'EngineA', 'FAM_A', 'FAIL', 'EngineB', 'FAM_B', 'FAIL', '{}', '{}', 1000.0);
+                    ) VALUES (?, ?, 'STANDARD', 'EXACT_ARITHMETIC',
+                              'EngineA', 'FAM_A', 'CERTIFYING', 'FAIL',
+                              'EngineB', 'FAM_B', 'NUMERICAL_CROSSCHECK', 'FAIL',
+                              '{}', '{}', 1000.0);
                 """, (art_hash, temp_cid))
 
                 att_id = "ATTEMPT_TEST_REFUTED_ROW"
@@ -178,12 +188,14 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
                 conn.execute("""
                     INSERT INTO oracle_artifacts (
                         artifact_hash, claim_id, convention_id, verification_scope,
-                        engine_1_name, engine_1_family, engine_1_verdict,
-                        engine_2_name, engine_2_family, engine_2_verdict,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
                         input_payload, output_payload, created_at
                     ) VALUES (
                         'art_hash_identical_families', ?, 'HARDY_Z_CRITICAL_LINE', 'INTERVAL_CERTIFIED',
-                        'FLINT_Ball', 'FLINT_C', 'PASS', 'FLINT_Sum', 'FLINT_C', 'PASS', '{}', '{}', 1000.0
+                        'FLINT_Ball', 'FLINT_C', 'CERTIFYING', 'PASS',
+                        'FLINT_Sum', 'FLINT_C', 'NUMERICAL_CROSSCHECK', 'PASS',
+                        '{}', '{}', 1000.0
                     );
                 """, (cid,))
 
@@ -221,7 +233,6 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
     def test_12_attempts_reassign_to_known_blocked(self):
         """R10-D1 negative test: trg_prevent_attempts_claim_reassign_to_known."""
         with self.cat._connect() as conn:
-            # Create a refuted attempt on an OPEN or FALSE_KNOWN claim
             cid_false = "M1_02_HEAT_FLOW_COLLISION_OBSTRUCTION"
             cid_known = "M1_01_POLYMATH15_UPPER_BOUND"
 
@@ -237,7 +248,6 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
                 );
             """, (att_id, cid_false))
 
-            # Attempt to mutate claim_id to a KNOWN_THEOREM while setting status to REFUTED
             row = conn.execute("SELECT artifact_hash, verification_scope FROM oracle_artifacts WHERE claim_id = ? LIMIT 1;", (cid_known,)).fetchone()
             art_h, scp = row
 
@@ -290,5 +300,456 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
                     );
                 """, (cid,))
 
+    # -------------------------------------------------------------------------
+    # NEW ROUND 12 TESTS CLOSING ALL BYPASS PATHS (Sonnet R11 B4)
+    # -------------------------------------------------------------------------
+
+    def test_16_direct_insert_known_claim_blocked(self):
+        """B4-1: Direct INSERT of a KNOWN_THEOREM claim is blocked by trg_prevent_known_claim_insert."""
+        with self.cat._connect() as conn:
+            cid = "CLAIM_TEST_DIRECT_INSERT_KNOWN"
+            thash = "thash_direct_insert_known"
+            conn.execute("DELETE FROM claims WHERE claim_id = ?;", (cid,))
+
+            with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES (?, 'Direct known claim insert statement', ?, 'STANDARD', 'KNOWN_THEOREM', 1000.0, 1000.0);
+                """, (cid, thash))
+            self.assertIn("CATALOG_ERROR", str(ctx.exception))
+            self.assertIn("must be inserted OPEN", str(ctx.exception))
+
+    def test_17_delete_claim_citations_orphan_blocked(self):
+        """B4-2: DELETE FROM claim_citations is blocked if it would orphan a KNOWN claim."""
+        with self.cat._connect() as conn:
+            cid = "M0_01_HARDY_INFINITY_ZEROS"
+            # M0_01 is KNOWN_THEOREM with 1 citation (HARDY_1914)
+            cits = conn.execute("SELECT citation_id FROM claim_citations WHERE claim_id = ?;", (cid,)).fetchall()
+            self.assertEqual(len(cits), 1)
+
+            with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                conn.execute("DELETE FROM claim_citations WHERE claim_id = ?;", (cid,))
+            self.assertIn("CATALOG_ERROR", str(ctx.exception))
+            self.assertIn("last citation", str(ctx.exception))
+
+    def test_18_attempt_verdict_linkage_on_update_oracle_artifact_hash(self):
+        """B4-3: Updating oracle_artifact_hash on a verified attempt to a non-PASS artifact is blocked."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_18_sp;")
+            try:
+                temp_cid = "CLAIM_TEST_VERDICT_REWIRING"
+                temp_thash = "thash_test_verdict_rewiring"
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES (?, 'Test claim for rewiring', ?, 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                """, (temp_cid, temp_thash))
+
+                # Pass artifact
+                art_pass = "art_hash_rewire_pass"
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (?, ?, 'STANDARD', 'EXACT_ARITHMETIC',
+                              'E1', 'FAM_1', 'CERTIFYING', 'PASS',
+                              'E2', 'FAM_2', 'NUMERICAL_CROSSCHECK', 'PASS',
+                              '{}', '{}', 1000.0);
+                """, (art_pass, temp_cid))
+
+                # Fail artifact
+                art_fail = "art_hash_rewire_fail"
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (?, ?, 'STANDARD', 'EXACT_ARITHMETIC',
+                              'E1', 'FAM_1', 'CERTIFYING', 'FAIL',
+                              'E2', 'FAM_2', 'NUMERICAL_CROSSCHECK', 'FAIL',
+                              '{}', '{}', 1000.0);
+                """, (art_fail, temp_cid))
+
+                att_id = "ATTEMPT_TEST_REWIRE"
+                conn.execute("""
+                    INSERT INTO attempts (
+                        attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
+                        oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
+                    ) VALUES (
+                        ?, ?, 'test_run', 1,
+                        'ORACLE_VERIFIED', 'EXACT_ARITHMETIC', ?, NULL, NULL, NULL, 'derivation', 1000.0
+                    );
+                """, (att_id, temp_cid, art_pass))
+
+                # Try rewiring artifact_hash to the FAIL artifact while status is ORACLE_VERIFIED
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("""
+                        UPDATE attempts SET oracle_artifact_hash = ? WHERE attempt_id = ?;
+                    """, (art_fail, att_id))
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("require artifact verdict PASS", str(ctx.exception))
+            finally:
+                conn.execute("ROLLBACK TO test_18_sp;")
+
+    def test_19_refuted_requires_artifact_fail_verdict(self):
+        """B4-4: REFUTED attempts strictly require an artifact whose combined verdict is FAIL."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_19_sp;")
+            try:
+                temp_cid = "CLAIM_TEST_REFUTED_PASS_ART"
+                temp_thash = "thash_test_refuted_pass_art"
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES (?, 'Test claim refuted pass art', ?, 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                """, (temp_cid, temp_thash))
+
+                # Create an artifact with PASS
+                art_pass = "art_hash_pass_not_fail"
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (?, ?, 'STANDARD', 'EXACT_ARITHMETIC',
+                              'E1', 'FAM_1', 'CERTIFYING', 'PASS',
+                              'E2', 'FAM_2', 'NUMERICAL_CROSSCHECK', 'PASS',
+                              '{}', '{}', 1000.0);
+                """, (art_pass, temp_cid))
+
+                # Try inserting REFUTED pointing to a PASS artifact
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("""
+                        INSERT INTO attempts (
+                            attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
+                            oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
+                        ) VALUES (
+                            'ATT_ILLEGAL_REFUTE_PASS_ART', ?, 'test_run', 1,
+                            'REFUTED', 'EXACT_ARITHMETIC', ?, NULL, 'Reason', 'COUNTEREXAMPLE_WITNESS', 'derivation', 1000.0
+                        );
+                    """, (temp_cid, art_pass))
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("requires an artifact whose combined verdict is FAIL", str(ctx.exception))
+            finally:
+                conn.execute("ROLLBACK TO test_19_sp;")
+
+    def test_20_formal_requires_verified_lean_proof(self):
+        """B4-5: FORMALLY_VERIFIED requires lean_proofs.status = 'VERIFIED'."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_20_sp;")
+            try:
+                temp_cid = "CLAIM_TEST_LEAN_UNVERIFIED"
+                temp_thash = "thash_test_lean_unverified"
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES (?, 'Test claim lean unverified', ?, 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                """, (temp_cid, temp_thash))
+
+                proof_h = "proof_hash_in_progress"
+                conn.execute("""
+                    INSERT INTO lean_proofs (proof_hash, claim_id, theorem_name, toolchain, status, created_at)
+                    VALUES (?, ?, 'thm_test', 'lean4', 'IN_PROGRESS', 1000.0);
+                """, (proof_h, temp_cid))
+
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("""
+                        INSERT INTO attempts (
+                            attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
+                            oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
+                        ) VALUES (
+                            'ATT_ILLEGAL_FORMAL_IN_PROGRESS', ?, 'test_run', 1,
+                            'FORMALLY_VERIFIED', 'NONE', NULL, ?, NULL, NULL, 'derivation', 1000.0
+                        );
+                    """, (temp_cid, proof_h))
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("requires lean_proofs.status = VERIFIED", str(ctx.exception))
+            finally:
+                conn.execute("ROLLBACK TO test_20_sp;")
+
+    def test_21_lean_proof_downgrade_guard(self):
+        """B4-5: Downgrading a lean proof referenced by an attempt is blocked."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_21_sp;")
+            try:
+                temp_cid = "CLAIM_TEST_LEAN_DOWNGRADE"
+                temp_thash = "thash_test_lean_downgrade"
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES (?, 'Test claim lean downgrade', ?, 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                """, (temp_cid, temp_thash))
+
+                proof_h = "proof_hash_verified_downgrade"
+                conn.execute("""
+                    INSERT INTO lean_proofs (proof_hash, claim_id, theorem_name, toolchain, status, created_at)
+                    VALUES (?, ?, 'thm_downgrade', 'lean4', 'VERIFIED', 1000.0);
+                """, (proof_h, temp_cid))
+
+                att_id = "ATT_FORMAL_TO_BE_DOWNGRADED"
+                conn.execute("""
+                    INSERT INTO attempts (
+                        attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
+                        oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
+                    ) VALUES (
+                        ?, ?, 'test_run', 1,
+                        'FORMALLY_VERIFIED', 'NONE', NULL, ?, NULL, NULL, 'derivation', 1000.0
+                    );
+                """, (att_id, temp_cid, proof_h))
+
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("""
+                        UPDATE lean_proofs SET status = 'FAILED' WHERE proof_hash = ? AND claim_id = ?;
+                    """, (proof_h, temp_cid))
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("cannot downgrade a lean proof", str(ctx.exception))
+            finally:
+                conn.execute("ROLLBACK TO test_21_sp;")
+
+    def test_22_engine_disagreement_recordable(self):
+        """B4-6: Engine disagreement is recordable in oracle_artifacts and maps to artifact_verdict = 'INCONCLUSIVE'."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_22_sp;")
+            try:
+                temp_cid = "CLAIM_TEST_DISAGREEMENT"
+                temp_thash = "thash_test_disagreement"
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES (?, 'Test claim disagreement', ?, 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                """, (temp_cid, temp_thash))
+
+                art_h = "art_hash_disagree"
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (?, ?, 'STANDARD', 'EXACT_ARITHMETIC',
+                              'EngineA', 'FAM_A', 'CERTIFYING', 'PASS',
+                              'EngineB', 'FAM_B', 'NUMERICAL_CROSSCHECK', 'FAIL',
+                              '{}', '{}', 1000.0);
+                """, (art_h, temp_cid))
+
+                row = conn.execute("SELECT artifact_verdict FROM oracle_artifacts WHERE artifact_hash = ?;", (art_h,)).fetchone()
+                self.assertEqual(row[0], "INCONCLUSIVE", "Mismatched verdicts must evaluate to INCONCLUSIVE in generated column")
+            finally:
+                conn.execute("ROLLBACK TO test_22_sp;")
+
+    def test_23_interval_certified_scope_requires_certifying_engine(self):
+        """B4-7: verification_scope = 'INTERVAL_CERTIFIED' strictly requires engine_1_role = 'CERTIFYING'."""
+        with self.cat._connect() as conn:
+            cid = "M0_01_HARDY_INFINITY_ZEROS"
+            with self.assertRaises(sqlite3.IntegrityError):
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (
+                        'art_illegal_scope_role', ?, 'HARDY_Z_CRITICAL_LINE', 'INTERVAL_CERTIFIED',
+                        'EngineA', 'FAM_A', 'NUMERICAL_CROSSCHECK', 'PASS',
+                        'EngineB', 'FAM_B', 'NUMERICAL_CROSSCHECK', 'PASS',
+                        '{}', '{}', 1000.0
+                    );
+                """, (cid,))
+
+    def test_24_non_oracle_status_requires_scope_none(self):
+        """CHECK constraint: INCONCLUSIVE, REVIEW_REJECTED, UNVERIFIED_SURVIVED_REVIEW require scope NONE."""
+        with self.cat._connect() as conn:
+            cid = "M0_01_HARDY_INFINITY_ZEROS"
+            with self.assertRaises(sqlite3.IntegrityError):
+                conn.execute("""
+                    INSERT INTO attempts (
+                        attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
+                        oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
+                    ) VALUES (
+                        'ATT_ILLEGAL_INCONCLUSIVE_SCOPE', ?, 'run1', 1,
+                        'INCONCLUSIVE', 'EXACT_ARITHMETIC', NULL, NULL, NULL, NULL, 'derivation', 1000.0
+                    );
+                """, (cid,))
+
+    def test_25_claim_citations_immutable_update(self):
+        """trg_claim_citations_immutable_update blocks UPDATE on claim_citations."""
+        with self.cat._connect() as conn:
+            cid = "M0_01_HARDY_INFINITY_ZEROS"
+            with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                conn.execute("UPDATE claim_citations SET citation_id = 'ROBIN_1984' WHERE claim_id = ?;", (cid,))
+            self.assertIn("CATALOG_ERROR", str(ctx.exception))
+            self.assertIn("immutable", str(ctx.exception))
+
+    def test_26_oracle_artifacts_no_replace_blocked(self):
+        """trg_oracle_artifacts_no_replace blocks INSERT OR REPLACE of an existing artifact."""
+        with self.cat._connect() as conn:
+            row = conn.execute("SELECT artifact_hash, claim_id, convention_id, verification_scope, engine_1_name, engine_1_family, engine_1_role, engine_1_verdict, engine_2_name, engine_2_family, engine_2_role, engine_2_verdict FROM oracle_artifacts LIMIT 1;").fetchone()
+            self.assertIsNotNone(row)
+            ahash, cid, conv, scp, e1n, e1f, e1r, e1v, e2n, e2f, e2r, e2v = row
+
+            with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                conn.execute("""
+                    INSERT OR REPLACE INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', '{}', 1000.0);
+                """, (ahash, cid, conv, scp, e1n, e1f, e1r, e1v, e2n, e2f, e2r, e2v))
+            self.assertIn("CATALOG_ERROR", str(ctx.exception))
+            self.assertIn("append-only", str(ctx.exception))
+
+    def test_27_claims_statement_mutation_blocked_by_artifacts_without_attempts(self):
+        """B7 gap: mutating statement on a claim with artifacts but NO attempts is blocked."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_27_sp;")
+            try:
+                temp_cid = "CLAIM_TEST_STATEMENT_ARTIFACT_NO_ATTEMPT"
+                temp_hash = "thash_test_art_no_att"
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES (?, 'Initial statement', ?, 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                """, (temp_cid, temp_hash))
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (
+                        'art_hash_test_art_no_att', ?, 'STANDARD', 'EXACT_ARITHMETIC',
+                        'EngA', 'FAMA', 'EXACT_INTEGER', 'PASS',
+                        'EngB', 'FAMB', 'NUMERICAL_CROSSCHECK', 'PASS',
+                        '{}', '{}', 1000.0
+                    );
+                """, (temp_cid,))
+                # Now try mutating statement without any attempt existing
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("UPDATE claims SET canonical_statement = 'Mutated statement' WHERE claim_id = ?;", (temp_cid,))
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("cannot mutate canonical_statement", str(ctx.exception))
+            finally:
+                conn.execute("ROLLBACK TO test_27_sp;")
+
+    def test_28_certifying_fail_dominates_artifact_verdict(self):
+        """B7 role-asymmetry: CERTIFYING engine returning FAIL forces artifact_verdict = 'FAIL' even if second engine is PASS or INCONCLUSIVE."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_28_sp;")
+            try:
+                temp_cid = "CLAIM_TEST_ROLE_ASYMMETRY"
+                temp_hash = "thash_test_role_asymmetry"
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES (?, 'Test statement', ?, 'HARDY_Z_CRITICAL_LINE', 'OPEN', 1000.0, 1000.0);
+                """, (temp_cid, temp_hash))
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (
+                        'art_certifying_fail_dominates', ?, 'HARDY_Z_CRITICAL_LINE', 'INTERVAL_CERTIFIED',
+                        'FLINT_ARB', 'FLINT_ARB_C', 'CERTIFYING', 'FAIL',
+                        'MPMATH', 'MPMATH_PYTHON', 'NUMERICAL_CROSSCHECK', 'PASS',
+                        '{}', '{}', 1000.0
+                    );
+                """, (temp_cid,))
+                row = conn.execute("SELECT artifact_verdict FROM oracle_artifacts WHERE artifact_hash = 'art_certifying_fail_dominates';").fetchone()
+                self.assertEqual(row[0], "FAIL", "Engine 1 CERTIFYING FAIL must dominate to produce artifact_verdict = 'FAIL'")
+
+                # Test symmetric role behavior: Engine 2 CERTIFYING FAIL with Engine 1 PASS
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (
+                        'art_certifying_fail_engine2_dominates', ?, 'HARDY_Z_CRITICAL_LINE', 'EXACT_ARITHMETIC',
+                        'SYMPY_CAS', 'SYMPY_PYTHON', 'SYMBOLIC', 'PASS',
+                        'FLINT_ARB', 'FLINT_ARB_C', 'CERTIFYING', 'FAIL',
+                        '{}', '{}', 1000.0
+                    );
+                """, (temp_cid,))
+                row2 = conn.execute("SELECT artifact_verdict FROM oracle_artifacts WHERE artifact_hash = 'art_certifying_fail_engine2_dominates';").fetchone()
+                self.assertEqual(row2[0], "FAIL", "Engine 2 CERTIFYING FAIL must also dominate (role symmetry)")
+            finally:
+                conn.execute("ROLLBACK TO test_28_sp;")
+
+    def test_29_claims_replace_and_delete_guards(self):
+        """R14-6: DELETE and INSERT OR REPLACE on claims with dependents are blocked."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_29_sp;")
+            try:
+                temp_cid = "CLAIM_TEST_DELETE_GUARD_R14"
+                temp_hash = "thash_test_delete_guard_r14"
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES (?, 'Statement with attempt', ?, 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                """, (temp_cid, temp_hash))
+                conn.execute("""
+                    INSERT INTO attempts (
+                        attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
+                        oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
+                    ) VALUES (
+                        'ATT_FOR_DELETE_GUARD', ?, 'run1', 1,
+                        'INCONCLUSIVE', 'NONE', NULL, NULL, NULL, NULL, 'derivation', 1000.0
+                    );
+                """, (temp_cid,))
+
+                # 1. DELETE FROM claims must be blocked by trg_claims_prevent_delete
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("DELETE FROM claims WHERE claim_id = ?;", (temp_cid,))
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("cannot delete claim with associated attempts", str(ctx.exception))
+
+                # 2. INSERT OR REPLACE INTO claims must be blocked by trg_claims_no_replace
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("""
+                        INSERT OR REPLACE INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                        VALUES (?, 'Mutated statement via REPLACE', ?, 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                    """, (temp_cid, temp_hash))
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+            finally:
+                conn.execute("ROLLBACK TO test_29_sp;")
+
+    def test_30_attempts_and_artifacts_replace_and_delete_guards(self):
+        """R14-6: Certified attempts and oracle artifacts cannot be deleted or replaced."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_30_sp;")
+            try:
+                # 1. Oracle artifacts immutable delete
+                row_art = conn.execute("SELECT artifact_hash FROM oracle_artifacts LIMIT 1;").fetchone()
+                self.assertIsNotNone(row_art)
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("DELETE FROM oracle_artifacts WHERE artifact_hash = ?;", (row_art[0],))
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("append-only", str(ctx.exception))
+
+                # 2. Terminal/certified attempt immutable delete
+                row_att = conn.execute("SELECT attempt_id FROM attempts WHERE attempt_status IN ('ORACLE_VERIFIED', 'INTERVAL_CERTIFIED') LIMIT 1;").fetchone()
+                self.assertIsNotNone(row_att)
+                att_id = row_att[0]
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("DELETE FROM attempts WHERE attempt_id = ?;", (att_id,))
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("immutable", str(ctx.exception))
+
+                # 3. Terminal/certified attempt INSERT OR REPLACE blocked
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("""
+                        INSERT OR REPLACE INTO attempts (
+                            attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
+                            oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
+                        ) VALUES (
+                            ?, 'M0_01_HARDY_INFINITY_ZEROS', 'run_malicious', 1,
+                            'INCONCLUSIVE', 'NONE', NULL, NULL, NULL, NULL, 'malicious replace', 1000.0
+                        );
+                    """, (att_id,))
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+            finally:
+                conn.execute("ROLLBACK TO test_30_sp;")
+
 if __name__ == "__main__":
     unittest.main()
+

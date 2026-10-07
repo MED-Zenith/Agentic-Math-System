@@ -1,0 +1,45 @@
+{
+  "newman_1976_citation": {
+    "authors": "Charles M. Newman",
+    "title": "Fourier Transforms with only Real Zeros",
+    "journal": "Proceedings of the American Mathematical Society",
+    "volume": 61,
+    "issue": 2,
+    "year": 1976,
+    "pages": "245--251",
+    "verbatim_eq_1_1_page_245": "xi(s) = (1/2) * s * (s - 1) * pi^(-s/2) * Gamma(s/2) * zeta(s)"
+  },
+  "initial_data_algebraic_reconciliation": {
+    "unit_pde": "partial_t H + partial_zz H = 0 (or partial_t H = -partial_zz H)",
+    "unit_initial_data": "H_0(z) = (1/8) * Xi(z/2)",
+    "spatial_rescaling": "G(x, t) = H(2x, t)",
+    "spatial_rescaled_initial_data": "G_0(x) = H_0(2x) = (1/8) * Xi(2x / 2) = (1/8) * Xi(x) = (1/8) * xi(1/2 + ix)",
+    "governing_pde_for_G": "partial_t G + (1/4) * partial_xx G = 0",
+    "time_rescaling": "NONE (t is completely unchanged; t_quarter = t_unit)",
+    "lambda_invariance": "Because t is not rescaled, Lambda is identically invariant: Lambda in [0, 0.22] in both conventions."
+  },
+  "lean4_scaffold_status": {
+    "toolchain": "leanprover/lean4:v4.13.0",
+    "mathlib_pin": "mathlib4 v4.13.0",
+    "sorry_count": 2,
+    "sorry_locations": [
+      "Reinmann.convention_spatial_rescaling (PDE operator transformation)",
+      "Reinmann.toy_collision_satisfies_quarter_pde (toy model residual)"
+    ],
+    "verified_theorems_count": 2,
+    "verified_theorems": [
+      "Reinmann.robin_sigma_5040_eq_19344 (proved by decide)",
+      "Reinmann.robin_sigma_5041_eq_5113 (proved by decide)"
+    ],
+    "print_axioms_allowlist": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "forbidden_axioms_strictly_excluded": [
+      "Lean.ofReduceBool",
+      "native_decide"
+    ],
+    "catalog_promotion": "Zero Lean claims promoted to FORMALLY_VERIFIED in catalog; Phase 0 relies exclusively on certified interval arithmetic and literature."
+  }
+}

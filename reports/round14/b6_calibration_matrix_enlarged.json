@@ -1,0 +1,20 @@
+{
+  "protocol": "Pre-declared exact Clopper-Pearson 1-sided 95% binomial upper bound on False Accept Rate",
+  "git_commit_hash": "de5213180959d21c50e9f8b9aeb7ce9f9e5b2589",
+  "class_1_deterministic_negatives": {
+    "sample_size": 65,
+    "false_accepts": 0,
+    "accuracy_pct": 100.0,
+    "one_sided_95_upper_pct": 4.504,
+    "gate_5_pct_passed": true
+  },
+  "class_2_structural_fallacy_negatives": {
+    "sample_size": 60,
+    "false_accepts": 0,
+    "accuracy_pct": 100.0,
+    "one_sided_95_upper_pct": 4.87,
+    "gate_5_pct_passed": true
+  },
+  "independent_pass_confirmation": "Both Class 1 (4.504% <= 5.0%) and Class 2 (4.869% <= 5.0%) independently satisfy the pre-registered 5% gate. Pooled bound is dropped as a pass criterion.",
+  "methodological_in_sample_caveat": "Both bounds assume i.i.d. sampling from the target population. Hand-curated test suites built alongside the grader are in-sample, so the bound is a formal statement about this suite, not the grader's uncalibrated field error rate on arbitrary open inputs."
+}
