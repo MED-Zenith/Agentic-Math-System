@@ -33,6 +33,23 @@ logger = logging.getLogger("reinmann.catalog")
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[3] / "data" / "knowledge_catalog.db"
 
 
+class ClaimIdentityConflict(Exception):
+    """Raised when claim_registry_id already exists but refers to a different
+    canonical statement, text_hash, or convention_id. A claim_id must identify
+    exactly one proposition; conflicting content must be registered under a
+    new claim_id (e.g. a ':R2' revision) rather than silently merged."""
+
+    def __init__(self, claim_id: str, old_statement: str, new_statement: str):
+        self.claim_id = claim_id
+        self.old_statement = old_statement
+        self.new_statement = new_statement
+        super().__init__(
+            f"claim_id {claim_id!r} already refers to a different statement. "
+            f"existing={old_statement!r} incoming={new_statement!r}. "
+            "Register the new statement under a distinct claim_id instead of reusing this one."
+        )
+
+
 @dataclass
 class LemmaRecord:
     id: str
@@ -280,12 +297,30 @@ class LemmaCatalog:
             if existing_claim:
                 target_claim_id = existing_claim["claim_id"]
             else:
-                existing_by_id = conn.execute("SELECT claim_id FROM claims WHERE claim_id = ?;", (claim_id,)).fetchone()
+                existing_by_id = conn.execute(
+                    "SELECT claim_id, canonical_statement, text_hash, convention_id FROM claims WHERE claim_id = ?;",
+                    (claim_id,),
+                ).fetchone()
                 if existing_by_id:
-                    # Reuse the existing claim row. INSERT OR IGNORE cannot be used here:
-                    # BEFORE INSERT triggers fire before conflict resolution, so
-                    # trg_claims_no_replace aborts the statement when the claim id already
-                    # exists with attempts/artifacts (found live by the R16 soak run).
+                    # claim_id already exists but text_hash lookup above missed, meaning
+                    # this statement's hash differs from the stored one. Reusing the row
+                    # unconditionally would silently bind this attempt to a different
+                    # proposition than the one it was actually run against. A claim_id
+                    # must identify exactly one statement+convention; conflicts must be
+                    # raised, not merged (GPT-6 Astra Round 18 audit finding).
+                    same_identity = (
+                        existing_by_id["text_hash"] == full_text_hash
+                        and existing_by_id["canonical_statement"] == clean_stmt
+                        and existing_by_id["convention_id"] == convention
+                    )
+                    if not same_identity:
+                        raise ClaimIdentityConflict(
+                            claim_id, existing_by_id["canonical_statement"], clean_stmt
+                        )
+                    # INSERT OR IGNORE cannot be used here: BEFORE INSERT triggers fire
+                    # before conflict resolution, so trg_claims_no_replace aborts the
+                    # statement when the claim id already exists with attempts/artifacts
+                    # (found live by the R16 soak run).
                     target_claim_id = existing_by_id["claim_id"]
                 else:
                     target_claim_id = claim_id

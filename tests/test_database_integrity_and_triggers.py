@@ -884,11 +884,14 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
             finally:
                 conn.execute("ROLLBACK TO test_34_sp;")
 
-    def test_35_register_reuses_existing_claim_id_with_attempts(self):
-        """R16 soak finding: register() under an existing claim id with a NEW statement text
-        (so the text_hash lookup misses) must reuse the existing claim row. The pre-fix
-        INSERT OR IGNORE path tripped trg_claims_no_replace — BEFORE INSERT triggers fire
-        before conflict resolution — and crashed the live soak in round 1."""
+    def test_35_register_reuses_existing_claim_id_when_statement_matches(self):
+        """R16 soak finding + GPT-6 Astra Round 18 audit remedy: register() under an
+        existing claim id may only reuse the existing claim row when the incoming
+        statement is identical (same text_hash, canonical_statement, convention_id) to
+        the one already stored. INSERT OR IGNORE cannot be used here — BEFORE INSERT
+        triggers fire before conflict resolution, so trg_claims_no_replace aborts the
+        statement when the claim id already exists with attempts/artifacts (found live
+        by the R16 soak run)."""
         import shutil
         import tempfile
 
@@ -901,8 +904,11 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
             cat = LemmaCatalog(db_path=tmp_db)
             claim_id = "M0_01_HARDY_INFINITY_ZEROS"
             with cat._connect() as conn:
-                row = conn.execute("SELECT claim_id FROM claims WHERE claim_id = ?;", (claim_id,)).fetchone()
+                row = conn.execute(
+                    "SELECT canonical_statement, convention_id FROM claims WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()
                 self.assertIsNotNone(row, "regression target claim missing from catalog")
+                same_statement, same_convention = row["canonical_statement"], row["convention_id"]
                 before = conn.execute(
                     "SELECT COUNT(*) AS n FROM attempts WHERE claim_id = ?;", (claim_id,)
                 ).fetchone()["n"]
@@ -913,8 +919,9 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
 
             result = cat.register(
                 lemma_id="MILESTONE_TEST_REUSE_R99",
-                statement="Reused-claim regression statement, never registered before.",
+                statement=same_statement,
                 claim_registry_id=claim_id,
+                convention_id=same_convention,
                 attempt_status="REVIEW_REJECTED",
                 verification_scope="NONE",
                 run_id="TEST_RUN_REUSE",
@@ -936,6 +943,50 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
             self.assertEqual(after_status, before_status, "reuse must not alter the existing claim status")
             self.assertIsNotNone(new_attempt)
             self.assertEqual(new_attempt["attempt_status"], "REVIEW_REJECTED")
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def test_36_register_rejects_claim_id_reuse_with_different_statement(self):
+        """GPT-6 Astra Round 18 audit: register() must NOT silently bind an attempt to an
+        existing claim_id when the incoming statement differs from the one already stored
+        under that id (identity conflation). It must raise ClaimIdentityConflict instead,
+        and the existing claim/attempts must be left untouched."""
+        import shutil
+        import tempfile
+
+        from reinmann.catalog.lemma_catalog import ClaimIdentityConflict, LemmaCatalog
+
+        tmp_dir = tempfile.mkdtemp(prefix="reinmann_register_conflict_")
+        tmp_db = Path(tmp_dir) / "catalog_copy.db"
+        shutil.copy2(self.cat.db_path, tmp_db)
+        try:
+            cat = LemmaCatalog(db_path=tmp_db)
+            claim_id = "M0_01_HARDY_INFINITY_ZEROS"
+            with cat._connect() as conn:
+                before = conn.execute(
+                    "SELECT COUNT(*) AS n FROM attempts WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()["n"]
+
+            with self.assertRaises(ClaimIdentityConflict):
+                cat.register(
+                    lemma_id="MILESTONE_TEST_CONFLICT_R99",
+                    statement="A completely different proposition never registered under this id before.",
+                    claim_registry_id=claim_id,
+                    attempt_status="REVIEW_REJECTED",
+                    verification_scope="NONE",
+                    run_id="TEST_RUN_CONFLICT",
+                )
+
+            with cat._connect() as conn:
+                after = conn.execute(
+                    "SELECT COUNT(*) AS n FROM attempts WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()["n"]
+                orphan_attempt = conn.execute(
+                    "SELECT attempt_id FROM attempts WHERE attempt_id = ?;",
+                    ("ATTEMPT_MILESTONE_TEST_CONFLICT_R99",),
+                ).fetchone()
+            self.assertEqual(after, before, "a rejected conflict must not add an attempt row")
+            self.assertIsNone(orphan_attempt)
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
