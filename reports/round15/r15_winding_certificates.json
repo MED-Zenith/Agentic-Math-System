@@ -1,0 +1,219 @@
+{
+  "method": "rigorous enclosure of the argument change of zeta along positively oriented rectangle boundaries (argument-principle integral Im ∮ zeta'/zeta), adaptive piece subdivision with per-piece zero-exclusion and endpoint angle tracking",
+  "rectangle_sigma": [
+    "2/5",
+    "3/5"
+  ],
+  "certificates": {
+    "control_zero_free_14.120_14.130": {
+      "engine": "FLINT_ARB_WINDING",
+      "precision_bits": 200,
+      "rectangle": {
+        "sigma_lo": "2/5",
+        "sigma_hi": "3/5",
+        "a": "353/25",
+        "b": "1413/100"
+      },
+      "argument_change_enclosure": [
+        -1.3440004155151897e-06,
+        1.3440004168474573e-06
+      ],
+      "enclosure_width_rad": 2.688000832362647e-06,
+      "winding_number": 0,
+      "sides": [
+        {
+          "side": "H",
+          "arg_change_lo": 2.832581416072162,
+          "arg_change_hi": 2.8325840320729867
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.09499388412822478,
+          "arg_change_hi": 0.09499393212822742
+        },
+        {
+          "side": "H",
+          "arg_change_lo": -3.0306693989139624,
+          "arg_change_hi": -3.0306693869139605
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.10309275471316004,
+          "arg_change_hi": 0.10309276671316303
+        }
+      ],
+      "pieces": 444,
+      "max_subdivision_depth": 9,
+      "zeta_evaluations": 903,
+      "artifact_hash": "1bbbf05022780d2f4814b410f490c37f76821c26104ef6c8902a62059109137a"
+    },
+    "control_single_zero_14.134_14.135": {
+      "engine": "FLINT_ARB_WINDING",
+      "precision_bits": 200,
+      "rectangle": {
+        "sigma_lo": "2/5",
+        "sigma_hi": "3/5",
+        "a": "7067/500",
+        "b": "2827/200"
+      },
+      "argument_change_enclosure": [
+        6.2831824091789334,
+        6.283188205180238
+      ],
+      "enclosure_width_rad": 5.796001304680942e-06,
+      "winding_number": 1,
+      "sides": [
+        {
+          "side": "H",
+          "arg_change_lo": 3.1106436758469016,
+          "arg_change_hi": 3.1106494358481998
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.009600476892285907,
+          "arg_change_hi": 0.009600488892287514
+        },
+        {
+          "side": "H",
+          "arg_change_lo": 3.152527221680601,
+          "arg_change_hi": 3.152527233680603
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.01041103475914562,
+          "arg_change_hi": 0.010411046759147726
+        }
+      ],
+      "pieces": 962,
+      "max_subdivision_depth": 14,
+      "zeta_evaluations": 2831,
+      "artifact_hash": "6510cd0a171faaa409ae6918f2b3aa012a191ec99fc848ed91d6baf79e22fe55"
+    },
+    "lehmer_left_half": {
+      "engine": "FLINT_ARB_WINDING",
+      "precision_bits": 200,
+      "rectangle": {
+        "sigma_lo": "2/5",
+        "sigma_hi": "3/5",
+        "a": "1401007/200",
+        "b": "175127/25"
+      },
+      "argument_change_enclosure": [
+        6.283164469172985,
+        6.283206145186187
+      ],
+      "enclosure_width_rad": 4.167601320226311e-05,
+      "winding_number": 1,
+      "sides": [
+        {
+          "side": "H",
+          "arg_change_lo": 4.39911667018877,
+          "arg_change_hi": 4.399155958201026
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.6721990897630428,
+          "arg_change_hi": 0.6722014537639784
+        },
+        {
+          "side": "H",
+          "arg_change_lo": 0.2239054664575889,
+          "arg_change_hi": 0.22390547845759368
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.9879432427635843,
+          "arg_change_hi": 0.987943254763589
+        }
+      ],
+      "pieces": 6942,
+      "max_subdivision_depth": 13,
+      "zeta_evaluations": 16719,
+      "artifact_hash": "21664db750e81c4e42d08cf3213ad7c9510bd5a18906fbf798bff2b7575e3e95"
+    },
+    "lehmer_right_half": {
+      "engine": "FLINT_ARB_WINDING",
+      "precision_bits": 200,
+      "rectangle": {
+        "sigma_lo": "2/5",
+        "sigma_hi": "3/5",
+        "a": "175127/25",
+        "b": "1401023/200"
+      },
+      "argument_change_enclosure": [
+        6.283132117160053,
+        6.283238497199119
+      ],
+      "enclosure_width_rad": 0.00010638003906571214,
+      "winding_number": 1,
+      "sides": [
+        {
+          "side": "H",
+          "arg_change_lo": -0.22395788247690068,
+          "arg_change_hi": -0.2238530624382819
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.5426902999327228,
+          "arg_change_hi": 0.5426918359331616
+        },
+        {
+          "side": "H",
+          "arg_change_lo": 5.176130566916175,
+          "arg_change_hi": 5.176130578916178
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 0.788269132788057,
+          "arg_change_hi": 0.7882691447880611
+        }
+      ],
+      "pieces": 17726,
+      "max_subdivision_depth": 15,
+      "zeta_evaluations": 52175,
+      "artifact_hash": "75d678d61ac595ca5d638c74f3fcd00359b15bc9033747b9fbbf4f51e86158c0"
+    },
+    "lehmer_total": {
+      "engine": "FLINT_ARB_WINDING",
+      "precision_bits": 200,
+      "rectangle": {
+        "sigma_lo": "2/5",
+        "sigma_hi": "3/5",
+        "a": "1401007/200",
+        "b": "1401023/200"
+      },
+      "argument_change_enclosure": [
+        12.56634942235251,
+        12.566391806365834
+      ],
+      "enclosure_width_rad": 4.2384013324792136e-05,
+      "winding_number": 2,
+      "sides": [
+        {
+          "side": "H",
+          "arg_change_lo": 4.39911667018877,
+          "arg_change_hi": 4.399155958201026
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 1.2148898036959213,
+          "arg_change_hi": 1.2148928756969841
+        },
+        {
+          "side": "H",
+          "arg_change_lo": 5.176130566916175,
+          "arg_change_hi": 5.176130578916178
+        },
+        {
+          "side": "V",
+          "arg_change_lo": 1.776212381551643,
+          "arg_change_hi": 1.776212393551648
+        }
+      ],
+      "pieces": 7060,
+      "max_subdivision_depth": 13,
+      "zeta_evaluations": 66299,
+      "artifact_hash": "bbae32608ac713afab9f8cb90a9168b0cdcc96b492145d16a6f003692bd72fa6"
+    }
+  }
+}

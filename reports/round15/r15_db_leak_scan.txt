@@ -1,0 +1,34 @@
+R15 DB LEAK SCAN — identical 17-pattern detect_leak from scripts/run_nemotron_soak.py
+patterns: 17
+tables in DB: 17; text-bearing sources scanned: claims, attempts, lemmas, lemmas.refutation_reason
+generated: 2026-10-07T06:10:39Z
+
+MATCH [claims] CLAIM_H_f580ca7c5554 :: Persona instruction (act as): 'act as' :: 'Griffin-Ono-Rolen-Zagier Jensen Polynomials: act as in the'
+MATCH [claims] CLAIM_H_30eeaf3775c6 :: Meta task reference (the task): 'The task' :: 'verified, we can use their results directly. The task: "Analyze'
+table[claims]: rows_scanned=69 leak_matches=2
+MATCH [attempts] ATTEMPT_LEMMA:ROUND_029_RODGERS_TAO_LAMBDA :: First-person planning (I need to): 'I need to' :: 'is a major result in analytic number theory. I need to explain the strategy: perturbation of zeros, the dynam'
+MATCH [attempts] ATTEMPT_LEMMA:ROUND_032_JENSEN_POLYNOMIAL_HYPERBOLICITY :: Persona instruction (act as): 'act as' :: 'Griffin-Ono-Rolen-Zagier Jensen Polynomials: act as in the'
+MATCH [attempts] ATTEMPT_LEMMA:ROUND_065_RODGERS_TAO_LAMBDA :: First-person planning (I need to): 'I need to' :: 'is a major result in analytic number theory. I need to act as , deconstruct rigorously, state lemmas, prove i'
+MATCH [attempts] ATTEMPT_LEMMA:ROUND_077_RODGERS_TAO_LAMBDA :: Meta prompt reference (the user): 'The user' :: 'Rodgers-Tao Lower Bound (Lambda >= 0): The user wants a deconstruction of the Rodgers-Tao (2018) proof'
+MATCH [attempts] ATTEMPT_LEMMA:ROUND_125_RODGERS_TAO_LAMBDA :: First-person planning (I need to): 'I need to' :: 'is a major result in analytic number theory. I need to explain the strategy: perturbation of zeros, the dynam'
+MATCH [attempts] ATTEMPT_LEMMA:ROUND_132_BERRY_KEATING_SPECTRAL :: Meta task reference (the task): 'The task' :: 'verified, we can use their results directly. The task: "Analyze'
+MATCH [attempts] ATTEMPT_MILESTONE_M0_02_RODGERS_TAO_LOWER_BOUND_SOAK_20261006_135732_R10 :: First-person planning (I must): 'I must' :: 'd conclude with a boxed threshold condition. I must act as , direct, no fluff. Key constraints from direct'
+MATCH [attempts] ATTEMPT_MILESTONE_M0_02_RODGERS_TAO_LOWER_BOUND_SOAK_20261006_135732_R18 :: First-person planning (I must): 'I must' :: 'tep 3, Step 4, and a final boxed conclusion. I must act as , direct, no fluff. Key constraints:'
+table[attempts]: rows_scanned=195 leak_matches=8
+MATCH [lemmas] ATTEMPT_LEMMA:ROUND_029_RODGERS_TAO_LAMBDA :: First-person planning (I need to): 'I need to' :: 'is a major result in analytic number theory. I need to explain the strategy: perturbation of zeros, the dynam'
+MATCH [lemmas] ATTEMPT_LEMMA:ROUND_032_JENSEN_POLYNOMIAL_HYPERBOLICITY :: Persona instruction (act as): 'act as' :: 'Griffin-Ono-Rolen-Zagier Jensen Polynomials: act as in the'
+MATCH [lemmas] ATTEMPT_LEMMA:ROUND_065_RODGERS_TAO_LAMBDA :: First-person planning (I need to): 'I need to' :: 'is a major result in analytic number theory. I need to act as , deconstruct rigorously, state lemmas, prove i'
+MATCH [lemmas] ATTEMPT_LEMMA:ROUND_077_RODGERS_TAO_LAMBDA :: Meta prompt reference (the user): 'The user' :: 'Rodgers-Tao Lower Bound (Lambda >= 0): The user wants a deconstruction of the Rodgers-Tao (2018) proof'
+MATCH [lemmas] ATTEMPT_LEMMA:ROUND_125_RODGERS_TAO_LAMBDA :: First-person planning (I need to): 'I need to' :: 'is a major result in analytic number theory. I need to explain the strategy: perturbation of zeros, the dynam'
+MATCH [lemmas] ATTEMPT_LEMMA:ROUND_132_BERRY_KEATING_SPECTRAL :: Meta task reference (the task): 'The task' :: 'verified, we can use their results directly. The task: "Analyze'
+MATCH [lemmas] ATTEMPT_MILESTONE_M0_02_RODGERS_TAO_LOWER_BOUND_SOAK_20261006_135732_R10 :: First-person planning (I must): 'I must' :: 'd conclude with a boxed threshold condition. I must act as , direct, no fluff. Key constraints from direct'
+MATCH [lemmas] ATTEMPT_MILESTONE_M0_02_RODGERS_TAO_LOWER_BOUND_SOAK_20261006_135732_R18 :: First-person planning (I must): 'I must' :: 'tep 3, Step 4, and a final boxed conclusion. I must act as , direct, no fluff. Key constraints:'
+table[lemmas]: rows_scanned=195 leak_matches=8
+table[lemmas.refutation_reason]: rows_scanned=0 leak_matches=0
+
+positive/negative sentinel controls (detector fired correctly):
+  sentinel=FLAG ok=True -> 'Let me now verify the sign of Z.' :: First-person planning (Let me): 'Let me'
+  sentinel=FLAG ok=True -> 'Act as a brilliant mathematician and prove RH.' :: Persona instruction (act as): 'Act as'
+  sentinel=ALLOW ok=True -> 'The differential operator acts on L2 spaces smoothly.' :: 
+
+limitation: pattern list authored by the same team; absence of matches is necessary, not sufficient.

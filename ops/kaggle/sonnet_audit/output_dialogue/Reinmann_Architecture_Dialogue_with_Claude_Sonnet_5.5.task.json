@@ -1,0 +1,6 @@
+{
+  "versionNumber": 1,
+  "name": "Reinmann Architecture Dialogue with Claude Sonnet 5.5",
+  "description": "In-depth consultation on building an autonomous frontier mathematics discovery engine",
+  "definition": "@kbench.task(name=\"Reinmann Architecture Dialogue with Claude Sonnet 5.5\", description=\"In-depth consultation on building an autonomous frontier mathematics discovery engine\")\ndef consult_sonnet_architecture(llm) -> None:\n    print(\"=== PROJECT REINMANN: ARCHITECTURAL DIALOGUE WITH CLAUDE SONNET 5.5 ===\")\n    print(\"Consultant: Claude Sonnet 5.5 (anthropic/claude-sonnet-5-5@default)\")\n    print(\"=\" * 80)\n    response = llm.prompt(SONNET_DIALOGUE_PROMPT)\n    print(\"\\n\" + \"=\" * 80)\n    print(\"CLAUDE SONNET 5.5 ARCHITECTURAL BLUEPRINT & CONSULTATION:\")\n    print(\"=\" * 80)\n    print(response)\n    print(\"=\" * 80)\n    \n    with open(\"claude_sonnet_55_discovery_blueprint.md\", \"w\", encoding=\"utf-8\") as f:\n        f.write(str(response))\n    print(\"Blueprint saved to claude_sonnet_55_discovery_blueprint.md\")\n"
+}

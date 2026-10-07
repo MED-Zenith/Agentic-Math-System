@@ -1,0 +1,33 @@
+{
+  "task_name": "Reinmann Audit by Claude Sonnet 5.5 Round 12",
+  "trial_name": "Reinmann Audit by Claude Sonnet 5.5 Round 12-Run #1",
+  "trial_uri": "kbench://not-a-harbor-trial",
+  "task_id": {
+    "path": "kbench://not-a-harbor-task"
+  },
+  "task_checksum": "unknown (kbench)",
+  "config": {
+    "task": {
+      "path": "kbench://not-a-harbor-task"
+    }
+  },
+  "agent_info": {
+    "name": "kaggle-benchmarks",
+    "version": "0.6.1",
+    "model_info": {
+      "name": "anthropic/claude-sonnet-5-5@default"
+    }
+  },
+  "agent_result": {
+    "n_input_tokens": 19628,
+    "n_output_tokens": 28022,
+    "cost_usd": 0.319476
+  },
+  "verifier_result": {
+    "rewards": {
+      "score": 1.0
+    }
+  },
+  "started_at": "2026-10-06T16:49:18.211225Z",
+  "finished_at": "2026-10-06T16:52:38.806371Z"
+}

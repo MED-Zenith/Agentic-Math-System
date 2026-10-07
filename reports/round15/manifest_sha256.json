@@ -1,0 +1,18 @@
+{
+  "note": "Round 15 manifest. Commit-anchor semantics per R14-0: no embedded commit anchor to avoid self-reference; the anchor for this directory is the future commit that adds these files.",
+  "file_count": 12,
+  "hashes": {
+    "r15_ball_inflation.csv": "89f22c74952a315ada7fed0b4e9cc1fd822087c3c5b1ec87bc6fb1e7d0aba764",
+    "r15_ball_inflation.json": "751036849cad2293bb2d60da37357bf6817d7eb37e1b306406cf674b16de38a2",
+    "r15_certified_gap.json": "c300d167bac27209436c00eb90dfd58f2282a2d560a9c1cc9171453ab6851096",
+    "r15_conditions_closure.json": "ec4deed8c72e107cf25b4641845e869c70182cae8aad9cfb3e26a05be883afb8",
+    "r15_db_leak_scan.txt": "d5bb6e471d83c83e11fd1bf0da19be18e4bba7295b77bdc946d702fcdfb1adfc",
+    "r15_environment.json": "63bca4e74487d6eb7b8ed0a7dbee31caa004ec9a658986918494ed1cbd9f2f20",
+    "r15_generator_console.txt": "bba486a6b79ae8f4c9dad6cacb22be7c805b6306e9ca3742806fd24eb5029255",
+    "r15_isolation_summary.json": "c7c60c280939a50ec9205107b92e4a582726d5bc699f465ae0ab2497060331ab",
+    "r15_named_test_output.txt": "2ff86b465b75baf45a608a90d44d2934c9ab519e42c40b8290d37b44fe2a529d",
+    "r15_point_signs.json": "c2f64ab0f767b4ca95647e0a7b7773e81997e052060511650b73b7e85b80eeaf",
+    "r15_schema_migration.txt": "ed883d0b54fc95786a8535ede37bbf4e723f553b3d6d40ad327ce0cc6af5b8c1",
+    "r15_winding_certificates.json": "263cddde1a006a83a2afb14a9f8a6100a70490879a1cd12105969ddac4698492"
+  }
+}

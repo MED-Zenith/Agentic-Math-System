@@ -750,6 +750,140 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
             finally:
                 conn.execute("ROLLBACK TO test_30_sp;")
 
+    def test_31_verified_computation_insert_blocked(self):
+        """R15 (R14-7): direct INSERT of a VERIFIED_COMPUTATION claim is blocked; insert OPEN and promote."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_31_sp;")
+            try:
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("""
+                        INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                        VALUES ('TEST_VC_DIRECT_INSERT', 'x', 'thash_vc_direct_insert', 'STANDARD', 'VERIFIED_COMPUTATION', 1000.0, 1000.0);
+                    """)
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("must be inserted OPEN", str(ctx.exception))
+            finally:
+                conn.execute("ROLLBACK TO test_31_sp;")
+
+    def test_32_verified_computation_promotion_requires_certified_attempt(self):
+        """R15 (R14-7): promotion to VERIFIED_COMPUTATION without a certified attempt is blocked."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_32_sp;")
+            try:
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES ('TEST_VC_NO_ATTEMPT', 'temp claim', 'thash_vc_no_attempt', 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                """)
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("UPDATE claims SET claim_status = 'VERIFIED_COMPUTATION' WHERE claim_id = 'TEST_VC_NO_ATTEMPT';")
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("requires a certified attempt", str(ctx.exception))
+            finally:
+                conn.execute("ROLLBACK TO test_32_sp;")
+
+    def test_33_verified_computation_promotion_succeeds_and_is_registered(self):
+        """R15 (R14-7): with a PASS artifact + ORACLE_VERIFIED attempt, promotion succeeds.
+        Read-only check: the production Robin finite-computation claim carries the new status."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_33_sp;")
+            try:
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES ('TEST_VC_PROMOTE_OK', 'temp claim', 'thash_vc_promote_ok', 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                """)
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (
+                        'art_vc_promote_ok', 'TEST_VC_PROMOTE_OK', 'STANDARD', 'EXACT_ARITHMETIC',
+                        'FLINT_ARB', 'FLINT_ARB_C', 'CERTIFYING', 'PASS',
+                        'MPMATH', 'MPMATH_PYTHON', 'NUMERICAL_CROSSCHECK', 'PASS',
+                        '{}', '{}', 1000.0
+                    );
+                """)
+                conn.execute("""
+                    INSERT INTO attempts (
+                        attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
+                        oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
+                    ) VALUES (
+                        'ATT_VC_PROMOTE_OK', 'TEST_VC_PROMOTE_OK', 'run1', 1,
+                        'ORACLE_VERIFIED', 'EXACT_ARITHMETIC', 'art_vc_promote_ok', NULL, NULL, NULL, 'derivation', 1000.0
+                    );
+                """)
+                conn.execute("UPDATE claims SET claim_status = 'VERIFIED_COMPUTATION' WHERE claim_id = 'TEST_VC_PROMOTE_OK';")
+                st = conn.execute("SELECT claim_status FROM claims WHERE claim_id = 'TEST_VC_PROMOTE_OK';").fetchone()[0]
+                self.assertEqual(st, "VERIFIED_COMPUTATION")
+
+                row = conn.execute("SELECT claim_status FROM claims WHERE claim_id = 'CLAIM_ROBIN_CRITERION_FINITE_5040_5041';").fetchone()
+                self.assertIsNotNone(row)
+                self.assertEqual(row[0], "VERIFIED_COMPUTATION", "migrated Robin finite-computation claim must carry VERIFIED_COMPUTATION")
+            finally:
+                conn.execute("ROLLBACK TO test_33_sp;")
+
+    def test_34_refuted_attempt_against_verified_computation_blocked(self):
+        """R15 (R14-7): REFUTED records against VERIFIED_COMPUTATION claims are blocked like KNOWN_*."""
+        with self.cat._connect() as conn:
+            conn.execute("SAVEPOINT test_34_sp;")
+            try:
+                conn.execute("""
+                    INSERT INTO claims (claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at)
+                    VALUES ('TEST_VC_REFUTE', 'temp claim', 'thash_vc_refute', 'STANDARD', 'OPEN', 1000.0, 1000.0);
+                """)
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (
+                        'art_vc_refute_pass', 'TEST_VC_REFUTE', 'STANDARD', 'EXACT_ARITHMETIC',
+                        'FLINT_ARB', 'FLINT_ARB_C', 'CERTIFYING', 'PASS',
+                        'MPMATH', 'MPMATH_PYTHON', 'NUMERICAL_CROSSCHECK', 'PASS',
+                        '{}', '{}', 1000.0
+                    );
+                """)
+                conn.execute("""
+                    INSERT INTO attempts (
+                        attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
+                        oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
+                    ) VALUES (
+                        'ATT_VC_REFUTE_CERT', 'TEST_VC_REFUTE', 'run1', 1,
+                        'ORACLE_VERIFIED', 'EXACT_ARITHMETIC', 'art_vc_refute_pass', NULL, NULL, NULL, 'derivation', 1000.0
+                    );
+                """)
+                conn.execute("UPDATE claims SET claim_status = 'VERIFIED_COMPUTATION' WHERE claim_id = 'TEST_VC_REFUTE';")
+
+                conn.execute("""
+                    INSERT INTO oracle_artifacts (
+                        artifact_hash, claim_id, convention_id, verification_scope,
+                        engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
+                        engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
+                        input_payload, output_payload, created_at
+                    ) VALUES (
+                        'art_vc_refute_fail', 'TEST_VC_REFUTE', 'STANDARD', 'EXACT_ARITHMETIC',
+                        'FLINT_ARB', 'FLINT_ARB_C', 'CERTIFYING', 'FAIL',
+                        'MPMATH', 'MPMATH_PYTHON', 'NUMERICAL_CROSSCHECK', 'FAIL',
+                        '{}', '{}', 1000.0
+                    );
+                """)
+                with self.assertRaises(sqlite3.IntegrityError) as ctx:
+                    conn.execute("""
+                        INSERT INTO attempts (
+                            attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
+                            oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
+                        ) VALUES (
+                            'ATT_VC_REFUTE_ILLEGAL', 'TEST_VC_REFUTE', 'run2', 2,
+                            'REFUTED', 'EXACT_ARITHMETIC', 'art_vc_refute_fail', NULL, 'illegal', 'COUNTEREXAMPLE_WITNESS', 'derivation', 1000.0
+                        );
+                    """)
+                self.assertIn("CATALOG_ERROR", str(ctx.exception))
+                self.assertIn("VERIFIED_COMPUTATION", str(ctx.exception))
+            finally:
+                conn.execute("ROLLBACK TO test_34_sp;")
+
 if __name__ == "__main__":
     unittest.main()
 

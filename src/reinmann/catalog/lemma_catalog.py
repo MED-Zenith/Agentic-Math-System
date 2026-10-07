@@ -99,7 +99,7 @@ class LemmaCatalog:
                     statement TEXT NOT NULL,
                     kind TEXT NOT NULL,
                     status TEXT NOT NULL,
-                    claim_status TEXT NOT NULL CHECK(claim_status IN ('KNOWN_THEOREM', 'KNOWN_CONDITIONAL', 'OPEN', 'FALSE_KNOWN')),
+                    claim_status TEXT NOT NULL CHECK(claim_status IN ('KNOWN_THEOREM', 'KNOWN_CONDITIONAL', 'VERIFIED_COMPUTATION', 'OPEN', 'FALSE_KNOWN')),
                     attempt_status TEXT NOT NULL CHECK(attempt_status IN ('ORACLE_VERIFIED', 'FORMALLY_VERIFIED', 'REFUTED', 'INCONCLUSIVE', 'LITERATURE_CONSISTENT', 'UNVERIFIED_SURVIVED_REVIEW')),
                     run_id TEXT NOT NULL DEFAULT 'default',
                     assumptions_json TEXT NOT NULL DEFAULT '[]',

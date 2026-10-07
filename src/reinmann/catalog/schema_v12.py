@@ -17,12 +17,19 @@ Round 12 changes vs v11 (Sonnet 5.5 Round 11 report, B4/B5):
   * engine_*_role records what each engine can certify; INTERVAL_CERTIFIED scope requires a
     CERTIFYING engine 1.
   * Non-oracle statuses (INCONCLUSIVE / REVIEW_REJECTED / UNVERIFIED_SURVIVED_REVIEW) require scope NONE.
+
+Round 15 amendment (R14-7 closure, referee condition 6):
+  * New claim_status value VERIFIED_COMPUTATION for certified finite-computation facts,
+    distinct from literature KNOWN_* and from unresolved OPEN. Insertion must be OPEN;
+    promotion requires >=1 certified attempt (ORACLE_VERIFIED / INTERVAL_CERTIFIED) and
+    no REFUTED attempts. REFUTED records against such claims are blocked like KNOWN_*.
 """
 from __future__ import annotations
 
 import sqlite3
 
 KNOWN = "('KNOWN_THEOREM', 'KNOWN_CONDITIONAL')"
+KNOWN_OR_COMPUTED = "('KNOWN_THEOREM', 'KNOWN_CONDITIONAL', 'VERIFIED_COMPUTATION')"
 
 TABLES: dict[str, str] = {
     "citations": """
@@ -49,7 +56,7 @@ TABLES: dict[str, str] = {
             canonical_statement TEXT NOT NULL,
             text_hash TEXT NOT NULL UNIQUE,
             convention_id TEXT NOT NULL REFERENCES conventions(convention_id) ON DELETE RESTRICT,
-            claim_status TEXT NOT NULL CHECK(claim_status IN ('KNOWN_THEOREM', 'KNOWN_CONDITIONAL', 'OPEN', 'FALSE_KNOWN')),
+            claim_status TEXT NOT NULL CHECK(claim_status IN ('KNOWN_THEOREM', 'KNOWN_CONDITIONAL', 'VERIFIED_COMPUTATION', 'OPEN', 'FALSE_KNOWN')),
             created_at REAL NOT NULL,
             updated_at REAL NOT NULL
         )""",
@@ -172,16 +179,27 @@ TRIGGERS: dict[str, str] = {
         BEGIN {_abort('KNOWN_THEOREM/KNOWN_CONDITIONAL claims must be inserted OPEN and promoted after a citation exists')} END""",
     "trg_prevent_refute_known_theorems_insert": f"""
         CREATE TRIGGER trg_prevent_refute_known_theorems_insert BEFORE INSERT ON attempts FOR EACH ROW
-        WHEN (SELECT claim_status FROM claims WHERE claim_id = NEW.claim_id) IN {KNOWN} AND NEW.attempt_status = 'REFUTED'
-        BEGIN {_abort('cannot record REFUTED attempt against a KNOWN_THEOREM/KNOWN_CONDITIONAL claim; reclassify the claim first')} END""",
+        WHEN (SELECT claim_status FROM claims WHERE claim_id = NEW.claim_id) IN {KNOWN_OR_COMPUTED} AND NEW.attempt_status = 'REFUTED'
+        BEGIN {_abort('cannot record REFUTED attempt against a KNOWN_*/VERIFIED_COMPUTATION claim; reclassify the claim first')} END""",
     "trg_prevent_refute_known_theorems_update": f"""
         CREATE TRIGGER trg_prevent_refute_known_theorems_update BEFORE UPDATE OF attempt_status ON attempts FOR EACH ROW
-        WHEN (SELECT claim_status FROM claims WHERE claim_id = NEW.claim_id) IN {KNOWN} AND NEW.attempt_status = 'REFUTED'
-        BEGIN {_abort('cannot update attempt to REFUTED against a KNOWN_THEOREM/KNOWN_CONDITIONAL claim; reclassify the claim first')} END""",
+        WHEN (SELECT claim_status FROM claims WHERE claim_id = NEW.claim_id) IN {KNOWN_OR_COMPUTED} AND NEW.attempt_status = 'REFUTED'
+        BEGIN {_abort('cannot update attempt to REFUTED against a KNOWN_*/VERIFIED_COMPUTATION claim; reclassify the claim first')} END""",
     "trg_prevent_attempts_claim_reassign_to_known": f"""
         CREATE TRIGGER trg_prevent_attempts_claim_reassign_to_known BEFORE UPDATE OF claim_id ON attempts FOR EACH ROW
-        WHEN NEW.attempt_status = 'REFUTED' AND (SELECT claim_status FROM claims WHERE claim_id = NEW.claim_id) IN {KNOWN}
-        BEGIN {_abort('cannot reassign REFUTED attempt to a KNOWN claim')} END""",
+        WHEN NEW.attempt_status = 'REFUTED' AND (SELECT claim_status FROM claims WHERE claim_id = NEW.claim_id) IN {KNOWN_OR_COMPUTED}
+        BEGIN {_abort('cannot reassign REFUTED attempt to a KNOWN/VERIFIED_COMPUTATION claim')} END""",
+    "trg_prevent_verified_computation_claim_insert": f"""
+        CREATE TRIGGER trg_prevent_verified_computation_claim_insert BEFORE INSERT ON claims FOR EACH ROW
+        WHEN NEW.claim_status = 'VERIFIED_COMPUTATION'
+        BEGIN {_abort('VERIFIED_COMPUTATION claims must be inserted OPEN and promoted after a certified attempt exists')} END""",
+    "trg_prevent_verified_computation_without_certified_attempt": f"""
+        CREATE TRIGGER trg_prevent_verified_computation_without_certified_attempt BEFORE UPDATE OF claim_status ON claims FOR EACH ROW
+        WHEN NEW.claim_status = 'VERIFIED_COMPUTATION'
+             AND (NOT EXISTS (SELECT 1 FROM attempts WHERE claim_id = NEW.claim_id
+                              AND attempt_status IN ('ORACLE_VERIFIED', 'INTERVAL_CERTIFIED'))
+                  OR EXISTS (SELECT 1 FROM attempts WHERE claim_id = NEW.claim_id AND attempt_status = 'REFUTED'))
+        BEGIN {_abort('VERIFIED_COMPUTATION requires a certified attempt and no REFUTED attempts')} END""",
     "trg_prevent_known_claim_with_refuted_attempts": f"""
         CREATE TRIGGER trg_prevent_known_claim_with_refuted_attempts BEFORE UPDATE OF claim_status ON claims FOR EACH ROW
         WHEN NEW.claim_status IN {KNOWN} AND EXISTS (SELECT 1 FROM attempts WHERE claim_id = NEW.claim_id AND attempt_status = 'REFUTED')

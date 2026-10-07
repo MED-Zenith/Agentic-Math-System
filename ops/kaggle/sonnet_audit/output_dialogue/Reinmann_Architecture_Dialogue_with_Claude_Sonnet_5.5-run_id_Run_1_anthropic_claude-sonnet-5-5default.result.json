@@ -1,0 +1,33 @@
+{
+  "task_name": "Reinmann Architecture Dialogue with Claude Sonnet 5.5",
+  "trial_name": "Reinmann Architecture Dialogue with Claude Sonnet 5.5-Run #1",
+  "trial_uri": "kbench://not-a-harbor-trial",
+  "task_id": {
+    "path": "kbench://not-a-harbor-task"
+  },
+  "task_checksum": "unknown (kbench)",
+  "config": {
+    "task": {
+      "path": "kbench://not-a-harbor-task"
+    }
+  },
+  "agent_info": {
+    "name": "kaggle-benchmarks",
+    "version": "0.6.1",
+    "model_info": {
+      "name": "anthropic/claude-sonnet-5-5@default"
+    }
+  },
+  "agent_result": {
+    "n_input_tokens": 2623,
+    "n_output_tokens": 18205,
+    "cost_usd": 0.187296
+  },
+  "verifier_result": {
+    "rewards": {
+      "score": 1.0
+    }
+  },
+  "started_at": "2026-10-06T20:42:07.989767Z",
+  "finished_at": "2026-10-06T20:44:43.783929Z"
+}

@@ -1,0 +1,6 @@
+{
+  "versionNumber": 1,
+  "name": "Reinmann Audit by Claude Sonnet 5.5 Round 12",
+  "description": "Phase 0 Close-Out comprehensive audit by Claude Sonnet 5.5",
+  "definition": "@kbench.task(name=\"Reinmann Audit by Claude Sonnet 5.5 Round 12\", description=\"Phase 0 Close-Out comprehensive audit by Claude Sonnet 5.5\")\ndef audit_reinmann_architecture(llm) -> None:\n    print(\"=== PROJECT REINMANN: ARCHITECTURAL AND MATHEMATICAL AUDIT (ROUND 12) ===\")\n    print(\"Auditor Model: Claude Sonnet 5.5 (anthropic/claude-sonnet-5-5@default)\")\n    print(\"=\" * 80)\n    response = llm.prompt(SONNET_AUDIT_PROMPT)\n    print(\"\\n\" + \"=\" * 80)\n    print(\"CLAUDE SONNET 5.5 COMPREHENSIVE AUDIT REPORT:\")\n    print(\"=\" * 80)\n    print(response)\n    print(\"=\" * 80)\n    \n    with open(\"claude_sonnet_55_audit_report.md\", \"w\", encoding=\"utf-8\") as f:\n        f.write(str(response))\n    print(\"Report saved to claude_sonnet_55_audit_report.md\")\n"
+}

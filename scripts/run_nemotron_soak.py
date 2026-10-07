@@ -8,7 +8,7 @@ Implements Sonnet 5.5 Round 7 Remediation Directives:
 2. Expanded Leak Detection: Covers all 14 F9 phrases with mathematical allowlist for operator actions.
 3. Decoupled Claims & Attempts: Writes to normalized `claims` and `attempts` with foreign keys enabled.
 4. Monotone Yield Funnel:
-   - rounds_attempted -> well_formed -> oracle_evaluated / literature_matched -> inconclusive -> novel_promoted.
+   - rounds_attempted -> well_formed -> cas_oracle_evaluated / literature_matched -> inconclusive -> novel_promoted.
 5. Strict Non-Null Conventions & Citations:
    - Every attempt carries its canonical convention_id and resolvable academic citation.
 """
@@ -46,14 +46,22 @@ REPORT_MD = REPORTS_DIR / "nemotron_soak_live.md"
 REPORT_LOG = REPORTS_DIR / "nemotron_soak_run.log"
 HEARTBEAT_FILE = REPORTS_DIR / "heartbeat_nemotron.txt"
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="[%(asctime)s] %(levelname)s [%(name)s]: %(message)s",
-    handlers=[
-        logging.StreamHandler(sys.stdout),
-        logging.FileHandler(str(REPORT_LOG), mode="w", encoding="utf-8")
-    ]
-)
+def _setup_logging() -> None:
+    """Attach stdout + file handlers. Called only when running as a script.
+
+    Kept out of import time: the file handler opens with mode='w', so a module-level
+    call destroyed reports/nemotron_soak_run.log whenever tests imported detect_leak
+    from this module (observed Round 15; root cause of the lost soak log excerpts)."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="[%(asctime)s] %(levelname)s [%(name)s]: %(message)s",
+        handlers=[
+            logging.StreamHandler(sys.stdout),
+            logging.FileHandler(str(REPORT_LOG), mode="w", encoding="utf-8")
+        ]
+    )
+
+
 logger = logging.getLogger("reinmann.soak_runner")
 
 LEAK_PATTERNS = [
@@ -217,12 +225,12 @@ def update_live_markdown(data: dict) -> None:
         f"- **1. Toplam Tur (Rounds Attempted):** `{funnel.get('rounds_attempted', 0)}`",
         f"- **2. Biçimsel Reddedilen (Format Rejected):** `{funnel.get('format_rejected', 0)}` (Format Rejection: `{data.get('format_rejection_rate_pct', 0.0)}%` - Hedef <= 10%)",
         f"- **3. Biçimsel Düzgün (Well-formed, 2-Pass, Leaks = 0):** `{funnel.get('well_formed', 0)}`",
-        f"- **4. CAS Oracle Doğrulaması:** `{funnel.get('oracle_evaluated', 0)}`",
+        f"- **4. CAS Oracle Doğrulaması:** `{funnel.get('cas_oracle_evaluated', 0)}`",
         f"- **5. Literatür Kaynaklı Eşleşme (Citations Verified):** `{funnel.get('literature_matched', 0)}`",
         f"- **6. İncelenip Onay Bekleyen (Unverified Survived Review):** `{funnel.get('unverified_survived_review', 0)}`",
         f"- **7. Belirsiz Denemeler (Inconclusive / Review Rejected):** `{funnel.get('inconclusive_attempts', 0)}`",
         f"- **8. Yeni / Özgün Sav İddiası (Novel Promoted):** `{funnel.get('novel_claims_promoted', 0)}` *(Ders kitabı müfredatında beklenen: 0)*",
-        f"- **Muhasebe Doğrulaması:** `{funnel.get('rounds_attempted', 0)} = {funnel.get('format_rejected', 0)} + {funnel.get('well_formed', 0)}` ve `{funnel.get('well_formed', 0)} = {funnel.get('oracle_evaluated', 0)} + {funnel.get('literature_matched', 0)} + {funnel.get('unverified_survived_review', 0)} + {funnel.get('inconclusive_attempts', 0)} + {funnel.get('novel_claims_promoted', 0)}`",
+        f"- **Muhasebe Doğrulaması:** `{funnel.get('rounds_attempted', 0)} = {funnel.get('format_rejected', 0)} + {funnel.get('well_formed', 0)}` ve `{funnel.get('well_formed', 0)} = {funnel.get('cas_oracle_evaluated', 0)} + {funnel.get('literature_matched', 0)} + {funnel.get('unverified_survived_review', 0)} + {funnel.get('inconclusive_attempts', 0)} + {funnel.get('novel_claims_promoted', 0)}`",
         "",
         "## Bilgi Kataloğu Durumu (Normalize İlişkisel Şema)",
         f"- **Kayıtlı Kanonik İddia Sayısı (claims):** `{data['catalog_stats'].get('claims_total', 0)}`",
@@ -311,7 +319,7 @@ def run_soak(duration_minutes: int = 60) -> None:
             "rounds_attempted": 0,
             "format_rejected": 0,
             "well_formed": 0,
-            "oracle_evaluated": 0,
+            "cas_oracle_evaluated": 0,
             "literature_matched": 0,
             "unverified_survived_review": 0,
             "inconclusive_attempts": 0,
@@ -495,7 +503,7 @@ def run_soak(duration_minutes: int = 60) -> None:
                     verification_scope = "SYMBOLIC_IDENTITY"
                     oracle_artifact_hash = oracle_verdict.artifact_hash
                     refutation_kind = "COUNTEREXAMPLE_WITNESS"
-                    soak_data["yield_funnel"]["oracle_evaluated"] += 1
+                    soak_data["yield_funnel"]["cas_oracle_evaluated"] += 1
                     logger.info("  [CAS ORACLE TAHKIMI]: Cift motor (SymPy+Arb) karsit ornegi dogruladi! Hash: %s", oracle_artifact_hash[:16])
                 else:
                     verdict = "INCONCLUSIVE"
@@ -606,6 +614,7 @@ def run_soak(duration_minutes: int = 60) -> None:
 
 
 if __name__ == "__main__":
+    _setup_logging()
     parser = argparse.ArgumentParser(description="Reinmann Nemotron Otonom Koşu (Round 8 / Phase 0.1)")
     parser.add_argument("--duration", type=int, default=60, help="Koşu süresi (dakika, varsayılan 60)")
     args = parser.parse_args()
