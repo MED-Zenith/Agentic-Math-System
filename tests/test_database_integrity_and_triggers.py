@@ -990,6 +990,66 @@ class TestDatabaseIntegrityAndTriggers(unittest.TestCase):
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
+    def test_37_register_with_derivation_text_records_attempt_without_mutating_claim(self):
+        """Verifies decoupled attempt derivation: passing canonical statement as statement
+        and distinct derivation text as derivation_text succeeds, preserves the canonical
+        claim row, and records the derivation text in attempts.derivation_text."""
+        import shutil
+        import tempfile
+
+        from reinmann.catalog.lemma_catalog import LemmaCatalog
+
+        tmp_dir = tempfile.mkdtemp(prefix="reinmann_register_derivation_")
+        tmp_db = Path(tmp_dir) / "catalog_copy.db"
+        shutil.copy2(self.cat.db_path, tmp_db)
+        try:
+            cat = LemmaCatalog(db_path=tmp_db)
+            claim_id = "M0_01_HARDY_INFINITY_ZEROS"
+            with cat._connect() as conn:
+                row = conn.execute(
+                    "SELECT canonical_statement, convention_id FROM claims WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()
+                self.assertIsNotNone(row)
+                canonical_stmt, canonical_conv = row["canonical_statement"], row["convention_id"]
+                before_count = conn.execute(
+                    "SELECT COUNT(*) AS n FROM attempts WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()["n"]
+
+            derivation = "Hardy Theorem: Infinitely Many Zeros: By considering Z(t) = exp(i theta(t)) zeta(1/2+it)..."
+            rec = cat.register(
+                lemma_id="MILESTONE_TEST_DERIVATION_R99",
+                statement=canonical_stmt,
+                derivation_text=derivation,
+                claim_registry_id=claim_id,
+                convention_id=canonical_conv,
+                attempt_status="REVIEW_REJECTED",
+                verification_scope="NONE",
+                run_id="TEST_RUN_DERIVATION",
+            )
+            self.assertIsNotNone(rec)
+
+            with cat._connect() as conn:
+                after_count = conn.execute(
+                    "SELECT COUNT(*) AS n FROM attempts WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()["n"]
+                self.assertEqual(after_count, before_count + 1)
+                attempt_row = conn.execute(
+                    "SELECT claim_id, derivation_text, attempt_status FROM attempts WHERE attempt_id = ?;",
+                    ("ATTEMPT_MILESTONE_TEST_DERIVATION_R99",)
+                ).fetchone()
+                self.assertIsNotNone(attempt_row)
+                self.assertEqual(attempt_row["claim_id"], claim_id)
+                self.assertEqual(attempt_row["derivation_text"], derivation)
+                self.assertEqual(attempt_row["attempt_status"], "REVIEW_REJECTED")
+
+                # Ensure canonical statement in claims was not modified
+                claim_row = conn.execute(
+                    "SELECT canonical_statement FROM claims WHERE claim_id = ?;", (claim_id,)
+                ).fetchone()
+                self.assertEqual(claim_row["canonical_statement"], canonical_stmt)
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -109,7 +109,11 @@ class LemmaCatalog:
             # CORE TABLES + TRIGGERS: single source of truth (schema v12)
             apply_core_schema(conn)
 
-            # 6. COMPATIBILITY LEMMAS TABLE (Maintains existing queries)
+            # Ensure default canonical citation exists for auto-registered conventions
+            conn.execute("""
+                INSERT OR IGNORE INTO citations (citation_id, authors, title, venue, year)
+                VALUES ('CANONICAL', 'System', 'Canonical Math Corpus', 'Reinmann', 2026);
+            """)
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS lemmas (
                     id TEXT PRIMARY KEY,
@@ -210,6 +214,7 @@ class LemmaCatalog:
         verification_scope: str = "NONE",
         refutation_kind: str | None = None,
         citation_ids: list[str] | None = None,
+        derivation_text: str | None = None,
     ) -> LemmaRecord | None:
         """Registers both into normalized relational tables (claims & attempts) and compatibility store."""
         if status == "FORMAT_REJECTED" or attempt_status == "FORMAT_REJECTED":
@@ -341,6 +346,7 @@ class LemmaCatalog:
 
             # 2. Record attempt in attempts table
             attempt_id = f"ATTEMPT_{lemma_id}"
+            actual_derivation = (derivation_text if derivation_text is not None else clean_stmt).strip()
             conn.execute("""
                 INSERT OR REPLACE INTO attempts (
                     attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
@@ -348,7 +354,7 @@ class LemmaCatalog:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """, (
                 attempt_id, target_claim_id, run_id, round_idx, attempt_status, verification_scope,
-                oracle_artifact_hash, None, refutation_reason, refutation_kind, clean_stmt, now
+                oracle_artifact_hash, None, refutation_reason, refutation_kind, actual_derivation, now
             ))
 
             # 3. Maintain compatibility lemmas table

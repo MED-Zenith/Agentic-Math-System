@@ -558,9 +558,23 @@ def run_soak(duration_minutes: int = 60) -> None:
 
             # 6. ADIM: Merkezi Bilgi Kataloğuna İşle (Normalize Şema)
             lemma_id = f"MILESTONE_{topic['id']}_{run_id}_R{round_idx:02d}"
+
+            # Canonical statement & convention for existing claim
+            target_canonical_stmt = m_statement
+            target_conv = convention_id
+            with catalog._connect() as conn:
+                c_row = conn.execute(
+                    "SELECT canonical_statement, convention_id FROM claims WHERE claim_id = ?;",
+                    (topic["id"],)
+                ).fetchone()
+                if c_row:
+                    target_canonical_stmt = c_row["canonical_statement"]
+                    target_conv = c_row["convention_id"]
+
             catalog.register(
                 lemma_id=lemma_id,
-                statement=m_statement,
+                statement=target_canonical_stmt,
+                derivation_text=m_statement,
                 kind="MILESTONE",
                 status=claim_status,
                 claim_status=claim_status,
@@ -571,7 +585,7 @@ def run_soak(duration_minutes: int = 60) -> None:
                 created_by="R:MATHEMATICIAN",
                 tags=[topic["id"].lower(), "milestone", run_id.lower()],
                 claim_registry_id=topic["id"],
-                convention_id=convention_id,
+                convention_id=target_conv,
                 verification_scope=verification_scope,
                 refutation_kind=refutation_kind,
                 oracle_artifact_hash=oracle_artifact_hash,
