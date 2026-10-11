@@ -1,0 +1,140 @@
+{
+  "fingerprints": {
+    "texts": 1680,
+    "problem_ids": 1118
+  },
+  "files": {
+    "data\\agent_native_5k.jsonl": {
+      "total": 20,
+      "removed": 0,
+      "kept": 20
+    },
+    "data\\aime_style_synthetic_15k.jsonl": {
+      "total": 15000,
+      "removed": 0,
+      "kept": 15000
+    },
+    "data\\clean_dataset_for_kaggle.jsonl": {
+      "total": 1766,
+      "removed": 0,
+      "kept": 1766
+    },
+    "data\\lean4_formalization_5k.jsonl": {
+      "total": 5000,
+      "removed": 0,
+      "kept": 5000
+    },
+    "data\\mathmax_reasoning_train.jsonl": {
+      "total": 304,
+      "removed": 0,
+      "kept": 304
+    },
+    "data\\mcts_traces_5k.jsonl": {
+      "total": 5000,
+      "removed": 0,
+      "kept": 5000
+    },
+    "data\\olympiad_multipath_reasoning.jsonl": {
+      "total": 285,
+      "removed": 0,
+      "kept": 285
+    },
+    "data\\olympiad_multipath_reasoning_backup.jsonl": {
+      "total": 225,
+      "removed": 0,
+      "kept": 225
+    },
+    "data\\olympiad_multipath_reasoning_clean.jsonl": {
+      "total": 289,
+      "removed": 0,
+      "kept": 289
+    },
+    "data\\olympiad_multipath_reasoning_raw_backup.jsonl": {
+      "total": 305,
+      "removed": 0,
+      "kept": 305
+    },
+    "data\\qwen_max_1000_reasoning.jsonl": {
+      "total": 514,
+      "removed": 0,
+      "kept": 514
+    },
+    "data\\real_math_master_dataset.jsonl": {
+      "total": 1766,
+      "removed": 0,
+      "kept": 1766
+    },
+    "data\\real_math_master_dataset_v3.jsonl": {
+      "total": 13170,
+      "removed": 0,
+      "kept": 13170
+    },
+    "data\\real_math_master_dataset_v4.jsonl": {
+      "total": 13186,
+      "removed": 0,
+      "kept": 13186
+    },
+    "data\\real_math_master_dataset_v5.jsonl": {
+      "total": 12913,
+      "removed": 0,
+      "kept": 12913
+    },
+    "data\\real_math_master_dataset_v5_gold.jsonl": {
+      "total": 6282,
+      "removed": 0,
+      "kept": 6282
+    },
+    "data\\reinmann_deep_reasoning_train.jsonl": {
+      "total": 102,
+      "removed": 0,
+      "kept": 102
+    },
+    "data\\reinmann_eye_sharp_master.jsonl": {
+      "total": 963,
+      "removed": 0,
+      "kept": 963
+    },
+    "data\\reinmann_master_r2_r3.jsonl": {
+      "total": 498,
+      "removed": 0,
+      "kept": 498
+    },
+    "data\\reinmann_qwen35_train_clean.jsonl": {
+      "total": 315,
+      "removed": 0,
+      "kept": 315
+    },
+    "data\\reinmann_round4_rh_curriculum.jsonl": {
+      "total": 570,
+      "removed": 0,
+      "kept": 570
+    },
+    "data\\reinmann_slm_qwen35_phase3.jsonl": {
+      "total": 87,
+      "removed": 0,
+      "kept": 87
+    },
+    "data\\self_critique_8k.jsonl": {
+      "total": 8000,
+      "removed": 0,
+      "kept": 8000
+    },
+    "data\\tree_of_thoughts_10k.jsonl": {
+      "total": 10000,
+      "removed": 0,
+      "kept": 10000
+    },
+    "ops\\kaggle\\dataset_math_omega\\clean_dataset_for_kaggle.jsonl": {
+      "total": 1766,
+      "removed": 0,
+      "kept": 1766
+    },
+    "ops\\kaggle\\dataset_math_omega\\real_math_master_dataset.jsonl": {
+      "total": 1766,
+      "removed": 0,
+      "kept": 1766
+    }
+  },
+  "contamination_found": false,
+  "total_removed": 0
+}
