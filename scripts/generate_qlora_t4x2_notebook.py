@@ -44,7 +44,12 @@ C1_SETUP = r"""# === 1. ORTAM + GPU KONTROLÜ ===
 import os, sys, time, json, gc
 from pathlib import Path
 
-sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+# Kaggle ipython OutStream'inde reconfigure yok — korumali yap
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 print('=' * 70)
 print('REINMANN 27B QLoRA — T4 x2 WORKER BAŞLATILIYOR')
 print('=' * 70)
