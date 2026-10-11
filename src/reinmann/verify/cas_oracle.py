@@ -83,13 +83,17 @@ class CASOracle:
             conn.execute("PRAGMA foreign_keys = ON;")
             
             # If artifact already exists, do nothing (immutable append-only table)
-            if conn.execute("SELECT 1 FROM oracle_artifacts WHERE artifact_hash = ?", (artifact_hash,)).fetchone():
+            if conn.execute(
+                "SELECT 1 FROM oracle_artifacts WHERE artifact_hash = ? AND claim_id = ? AND verification_scope = ?",
+                (artifact_hash, claim_registry_id, verification_scope),
+            ).fetchone():
                 conn.close()
                 return
 
             # Check if claim exists and verify convention_id
             claim_row = conn.execute("SELECT convention_id FROM claims WHERE claim_id = ?", (claim_registry_id,)).fetchone()
             if not claim_row:
+                logger.warning("Claim %s not found in claims table; cannot persist oracle artifact", claim_registry_id)
                 conn.close()
                 return
             if convention_id != claim_row[0]:
@@ -137,7 +141,10 @@ class CASOracle:
             parsed = sp.sympify(canonical_expr, locals=local_dict)
             dt_H = sp.diff(parsed, t_sym)
             dx2_H = sp.diff(parsed, x_sym, 2)
-            symbolic_residual = sp.simplify(dt_H + sp.Rational(1, 4) * dx2_H)
+            is_unit = bool("UNIT" in convention_id.upper() or "RODGERS" in convention_id.upper())
+            pde_coeff = sp.Integer(1) if is_unit else sp.Rational(1, 4)
+            pde_coeff_f = 1.0 if is_unit else 0.25
+            symbolic_residual = sp.simplify(dt_H + pde_coeff * dx2_H)
             e1_pass = (symbolic_residual == 0)
             e1_verdict = "PASS_RESIDUAL_ZERO" if e1_pass else f"FAIL_RESIDUAL_{symbolic_residual}"
         except Exception as e:
@@ -162,7 +169,7 @@ class CASOracle:
                 dx2_val = sp.lambdify((t_sym, x_sym, a_sym), dx2_H, "numpy")
 
                 for b_t, b_x, b_a in test_boxes:
-                    res_val = float(dt_val(float(b_t), float(b_x), float(b_a))) + 0.25 * float(dx2_val(float(b_t), float(b_x), float(b_a)))
+                    res_val = float(dt_val(float(b_t), float(b_x), float(b_a))) + pde_coeff_f * float(dx2_val(float(b_t), float(b_x), float(b_a)))
                     ball_res = arb(res_val)
                     if abs(float(ball_res)) > 1e-15:
                         e2_pass = False
@@ -182,7 +189,7 @@ class CASOracle:
             dx2_val = sp.lambdify((t_sym, x_sym, a_sym), dx2_H, "mpmath")
             v_dt = dt_val(mp.mpf(0.5), mp.mpf(1.0), mp.mpf(1.0))
             v_dx2 = dx2_val(mp.mpf(0.5), mp.mpf(1.0), mp.mpf(1.0))
-            diff_iv = v_dt + mp.mpf(0.25) * v_dx2
+            diff_iv = v_dt + mp.mpf(pde_coeff_f) * v_dx2
             e2_pass = (abs(diff_iv.mid) < 1e-25)
             e2_verdict = "PASS_MPMATH_IV" if e2_pass else f"FAIL_{diff_iv}"
 

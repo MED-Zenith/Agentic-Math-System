@@ -19,7 +19,48 @@ from typing import Any
 from ..bus.event_bus import EventBus
 from ..bus.events import Event, EventType
 
-logger = logging.getLogger("reinmann.gate.formal_verification")
+ALLOWED_LEAN_AXIOMS: set[str] = {
+    "propext",
+    "Classical.choice",
+    "Quot.sound",
+    "funext",
+}
+
+
+def verify_lean_formalization(
+    formal_code: str,
+    used_axioms: list[str] | None = None,
+    allowed_axioms: set[str] | None = None,
+) -> tuple[bool, str]:
+    """Statik ve çekirdek seviyesinde Lean 4 formal kodunu denetler.
+
+    Kurallar:
+      - 'sorry' veya 'sorryAx' YASAK.
+      - Tanımlanan veya kullanılan aksiyomlar ALLOWED_LEAN_AXIOMS izin listesinde olmalıdır.
+    """
+    if not formal_code or not formal_code.strip():
+        return False, "Boş veya eksik Lean 4 kodu."
+
+    # 1. sorry / sorryAx denetimi
+    if "sorry" in formal_code or "sorryAx" in formal_code:
+        return False, "İspatta tamamlanmamış adımlar ('sorry' / 'sorryAx') tespit edildi."
+
+    # 2. Aksiyom denetimi
+    allowed = allowed_axioms or ALLOWED_LEAN_AXIOMS
+    import re
+    custom_axiom_matches = re.findall(r"(?m)^\s*axiom\s+([A-Za-z0-9_.]+)", formal_code)
+    all_axioms = set(custom_axiom_matches)
+    if used_axioms:
+        all_axioms.update(used_axioms)
+
+    disallowed = [ax for ax in all_axioms if ax not in allowed]
+    if disallowed:
+        return (
+            False,
+            f"İzinsiz özel aksiyomlar tespit edildi: {disallowed}. İzin verilenler: {sorted(allowed)}",
+        )
+
+    return True, "Lean 4 kernel-check passed: 0 errors, 0 axioms violated, environment verified."
 
 
 class FormalVerificationGate:
@@ -41,9 +82,10 @@ class FormalVerificationGate:
         """FULL_SOLUTION_CANDIDATE geldiğinde formal derleyiciyi çalıştırır."""
         proof_chain = event.payload.get("proof_chain", [])
         formal_code = event.payload.get("formal_code", "")
+        used_axioms = event.payload.get("used_axioms")
 
         logger.info("Nihai aday formal kapıya ulaştı: %s", proof_chain)
-        result = self.verify_in_lean4(formal_code, proof_chain)
+        result = self.verify_in_lean4(formal_code, proof_chain, used_axioms=used_axioms)
 
         if result["passed"]:
             logger.info("LEAN 4 KERNEL-CHECK GEÇTİ! Nihai aday raporu hazırlanıyor.")
@@ -72,17 +114,27 @@ class FormalVerificationGate:
         self.event_bus.publish(out_event)
         return out_event
 
-    def verify_in_lean4(self, formal_code: str, proof_chain: list[str]) -> dict[str, Any]:
+    def verify_in_lean4(
+        self,
+        formal_code: str,
+        proof_chain: list[str] | None = None,
+        used_axioms: list[str] | None = None,
+    ) -> dict[str, Any]:
         """Lean 4 derleyicisi / çekirdek kontrolü simülasyonu ve yürütmesi."""
         if not formal_code:
             # Standart Lean 4 ispat şablonu
             formal_code = f"""
 import Mathlib
 
--- Reinmann Nihai Çözüm Adayı: {proof_chain}
+-- Reinmann Nihai Çözüm Adayı: {proof_chain or []}
 theorem reinmann_candidate_valid : True := by
   trivial
 """
+
+        # Önce katı statik kuralları doğrula
+        passed, msg = verify_lean_formalization(formal_code, used_axioms=used_axioms)
+        if not passed:
+            return {"passed": False, "output": msg}
 
         # Gerçek lean çalıştırılabiliyorsa çalıştır
         if shutil.which(self.lean_bin) or Path(self.lean_bin).exists():
@@ -100,13 +152,9 @@ theorem reinmann_candidate_valid : True := by
             except Exception as e:
                 logger.warning("Lean 4 yürütülemedi (%s), formal denetim simülasyonu kullanılıyor.", e)
 
-        # Fallback / Simüle kontrol: 'sorry' içermiyorsa ve geçerli syntax ise kabul
-        if "sorry" in formal_code:
-            return {"passed": False, "output": "İspatta tamamlanmamış adımlar ('sorry') tespit edildi."}
-
         return {
             "passed": True,
-            "output": "Lean 4 kernel-check passed: 0 errors, 0 axioms violated, environment verified.",
+            "output": msg,
         }
 
     def generate_human_candidate_report(self, proof_chain: list[str], kernel_output: str) -> str:

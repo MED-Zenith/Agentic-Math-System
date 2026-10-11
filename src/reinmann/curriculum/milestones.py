@@ -36,6 +36,26 @@ MILESTONES: list[MilestoneTopic] = [
     # TIER 0: Calibration & Ground Truth Verification (Control Set)
     # -------------------------------------------------------------------------
     MilestoneTopic(
+        id="M0_00_HEAT_FLOW_CALIBRATION_TOY_MODEL",
+        tier=0,
+        title="Polynomial Backward Heat Flow Calibration Model",
+        target_statement="The polynomial model H_t(x) = x^2 - 1 - 2t identically satisfies the unit heat PDE partial_t H + partial_xx H = 0 with exact root collision at t = -1/2.",
+        prompt=(
+            "Verify the explicit polynomial calibration model H_t(x) = x^2 - 1 - 2t for the Rodgers-Tao unit heat flow. "
+            "Prove that partial_t H + partial_xx H = 0 is identically satisfied with zero residual. "
+            "Analyze the root dynamics: prove that roots x = +- sqrt(1 + 2t) are distinct real for t > -1/2, "
+            "collide into a double root at x = 0 when t = -1/2, and bifurcate into complex conjugate pairs for t < -1/2. "
+            "Conclude the exact collision time t_c in \\boxed{}."
+        ),
+        checkable_criterion="Certification of PDE partial_t H + partial_xx H = 0 and collision time t = -1/2",
+        expected_status="KNOWN_THEOREM",
+        convention_id="RODGERS_TAO_UNIT_PDE",
+        verification_scope="SYMBOLIC_IDENTITY",
+        citation_ids=["RODGERS_TAO_2020", "NEWMAN_1976"],
+        forbidden_pitfalls=[],
+        requires_arithmetic_input=False
+    ),
+    MilestoneTopic(
         id="M0_01_HARDY_INFINITY_ZEROS",
         tier=0,
         title="Hardy Theorem: Infinitely Many Critical Line Zeros",
@@ -204,3 +224,100 @@ def get_milestone_curriculum() -> list[dict]:
         }
         for m in MILESTONES
     ]
+
+
+NOVEL_CONJECTURE_SEEDS: list[str] = [
+    "Investigate zero spacing in H_t for t \u2208 [0.05, 0.15]",
+    "Explore mollifier optimization on critical line",
+    "Analyze Jensen polynomial root distribution for H_t",
+    "Search for explicit formula variants with different test functions",
+    "Probe de Bruijn-Newman constant lower bound improvements",
+]
+
+
+def get_novel_conjecture_seeds() -> list[dict[str, Any]]:
+    """Returns structured novel conjecture topics with bounded, testable prompts."""
+    return [
+        {
+            "id": "NOVEL_01_ZERO_SPACING",
+            "title": "Investigate zero spacing in H_t for t \u2208 [0.05, 0.15]",
+            "target_statement": "For t in [0.05, 0.15], all zeros of H_t(x) are simple with uniform gap separation.",
+            "prompt": (
+                "Investigate zero spacing in H_t for t \u2208 [0.05, 0.15] under de Bruijn-Newman heat flow. "
+                "Formulate a certified bound on the minimum gap between adjacent zeros of H_t(x). "
+                "State the gap lower bound in \\boxed{}."
+            ),
+            "checkable_criterion": "Verification of positive lower bound on adjacent zero separation for t in [0.05, 0.15]",
+            "expected_status": "OPEN",
+            "convention_id": "RODGERS_TAO_UNIT_PDE",
+            "verification_scope": "INTERVAL_CERTIFIED",
+            "citation_ids": ["RODGERS_TAO_2020", "POLYMATH15_2019"],
+            "difficulty_level": "LOW",
+            "is_novel": True,
+        },
+        {
+            "id": "NOVEL_02_MOLLIFIER_OPT",
+            "title": "Explore mollifier optimization on critical line",
+            "target_statement": "Mollifier mean value integral for length y = T^theta with theta < 0.45 satisfies asymptotic bound.",
+            "prompt": (
+                "Explore mollifier optimization on critical line: evaluate mean value integral bounds for length y = T^theta with theta < 0.45. "
+                "Provide asymptotic evaluation of int_0^T |zeta(1/2+it) M(1/2+it)|^2 dt. Conclude in \\boxed{}."
+            ),
+            "checkable_criterion": "Verification of mollifier mean square integral asymptotic with parameter theta < 0.45",
+            "expected_status": "OPEN",
+            "convention_id": "LEVINSON_CONREY_MOLLIFIER",
+            "verification_scope": "SYMBOLIC_IDENTITY",
+            "citation_ids": ["BUI_CONREY_YOUNG_2011", "LEVINSON_1974"],
+            "difficulty_level": "LOW",
+            "is_novel": True,
+        },
+        {
+            "id": "NOVEL_03_JENSEN_ROOT_DIST",
+            "title": "Analyze Jensen polynomial root distribution for H_t",
+            "target_statement": "The degree-4 Jensen polynomial J^{4, n}(X) associated with H_t has strictly positive Turan discriminant for t > 0.",
+            "prompt": (
+                "Analyze Jensen polynomial root distribution for H_t: evaluate Turan inequality Delta_2(H_t) = a_1^2 - 4 a_0 a_2 > 0 "
+                "for polynomial truncations of H_t at t > 0. Conclude the discriminant bound in \\boxed{}."
+            ),
+            "checkable_criterion": "Symbolic verification of positive Turan discriminant for degree-4 Jensen polynomial of H_t",
+            "expected_status": "OPEN",
+            "convention_id": "GORZ_JENSEN_HYPERBOLIC",
+            "verification_scope": "SYMBOLIC_IDENTITY",
+            "citation_ids": ["GORZ_2019"],
+            "difficulty_level": "LOW",
+            "is_novel": True,
+        },
+        {
+            "id": "NOVEL_04_EXPLICIT_FORMULA_VARIANTS",
+            "title": "Search for explicit formula variants with different test functions",
+            "target_statement": "Weil explicit formula with smooth Gaussian cutoff h(r) = exp(-r^2 / (2 sigma^2)) preserves spectral positivity.",
+            "prompt": (
+                "Search for explicit formula variants with different test functions: verify Weil explicit formula identity "
+                "with smooth Gaussian cutoff h(r) = exp(-r^2 / (2 sigma^2)). State the prime sum expansion in \\boxed{}."
+            ),
+            "checkable_criterion": "Symbolic Fourier transform identity verification for Gaussian test function in Weil explicit formula",
+            "expected_status": "OPEN",
+            "convention_id": "MONTGOMERY_GUE_CONJECTURE",
+            "verification_scope": "SYMBOLIC_IDENTITY",
+            "citation_ids": ["MONTGOMERY_1973"],
+            "difficulty_level": "LOW",
+            "is_novel": True,
+        },
+        {
+            "id": "NOVEL_05_LAMBDA_LOWER_BOUND",
+            "title": "Probe de Bruijn-Newman constant lower bound improvements",
+            "target_statement": "Newman kernel moments remain strictly positive under backward heat perturbation t in [-0.05, 0].",
+            "prompt": (
+                "Probe de Bruijn-Newman constant lower bound improvements: verify stability of Newman kernel moments "
+                "under small negative shift t in [-0.05, 0]. Formulate the moment condition in \\boxed{}."
+            ),
+            "checkable_criterion": "Certification of moment positivity perturbation under Rodgers-Tao heat flow",
+            "expected_status": "OPEN",
+            "convention_id": "RODGERS_TAO_UNIT_PDE",
+            "verification_scope": "SYMBOLIC_IDENTITY",
+            "citation_ids": ["RODGERS_TAO_2020"],
+            "difficulty_level": "LOW",
+            "is_novel": True,
+        },
+    ]
+

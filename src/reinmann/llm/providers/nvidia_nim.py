@@ -45,6 +45,9 @@ class NvidiaNimModel:
         max_concurrency: int = 8,
         timeout: int = 180,
     ) -> None:
+        # NVIDIA NIM API'sinde harici saglayicilar (z-ai, meta, vb.) cift onek almaz.
+        if model_id.startswith("nvidia/") and model_id.count("/") >= 2:
+            model_id = model_id[len("nvidia/"):]
         self.model_id = model_id
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key or os.environ.get("NVIDIA_API_KEY", "")
@@ -173,7 +176,14 @@ class NvidiaNimModel:
                 )
 
             choices = data.choices or []
-            raw = choices[0].message.content or "" if choices else ""
+            msg = choices[0].message if choices else None
+            raw = (getattr(msg, "content", None) or "") if msg else ""
+            reasoning = (getattr(msg, "reasoning_content", None) or getattr(msg, "reasoning", None) or "") if msg else ""
+            if not raw and reasoning:
+                raw = reasoning
+            elif raw and reasoning and "[STATEMENT]" in reasoning and "[STATEMENT]" not in raw:
+                # Eger cikarim mantigi reasoning_content icindeyse ikisini birlestir
+                raw = f"{reasoning}\n\n{raw}"
             finish = choices[0].finish_reason if choices else None
 
             u = data.usage

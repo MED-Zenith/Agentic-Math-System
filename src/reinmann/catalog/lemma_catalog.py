@@ -348,10 +348,22 @@ class LemmaCatalog:
             attempt_id = f"ATTEMPT_{lemma_id}"
             actual_derivation = (derivation_text if derivation_text is not None else clean_stmt).strip()
             conn.execute("""
-                INSERT OR REPLACE INTO attempts (
+                INSERT INTO attempts (
                     attempt_id, claim_id, run_id, round_idx, attempt_status, verification_scope,
                     oracle_artifact_hash, lean4_proof_hash, refutation_reason, refutation_kind, derivation_text, timestamp
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(attempt_id) DO UPDATE SET
+                    claim_id = excluded.claim_id,
+                    run_id = excluded.run_id,
+                    round_idx = excluded.round_idx,
+                    attempt_status = excluded.attempt_status,
+                    verification_scope = excluded.verification_scope,
+                    oracle_artifact_hash = excluded.oracle_artifact_hash,
+                    lean4_proof_hash = excluded.lean4_proof_hash,
+                    refutation_reason = excluded.refutation_reason,
+                    refutation_kind = excluded.refutation_kind,
+                    derivation_text = excluded.derivation_text,
+                    timestamp = excluded.timestamp;
             """, (
                 attempt_id, target_claim_id, run_id, round_idx, attempt_status, verification_scope,
                 oracle_artifact_hash, None, refutation_reason, refutation_kind, actual_derivation, now
@@ -489,6 +501,20 @@ class LemmaCatalog:
             lines.append("")
 
         return "\n".join(lines).strip()
+
+    def get_definition_hash(self, claim_id: str) -> Optional[str]:
+        """Returns definition or text hash for a claim/concept from claims or lemmas table."""
+        with self._lock, self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT text_hash FROM claims WHERE claim_id = ?", (claim_id,))
+            row = cur.fetchone()
+            if row and row["text_hash"]:
+                return row["text_hash"]
+            cur.execute("SELECT full_text_hash FROM lemmas WHERE id = ?", (claim_id,))
+            row2 = cur.fetchone()
+            if row2 and row2["full_text_hash"]:
+                return row2["full_text_hash"]
+            return None
 
 
 _CATALOG: LemmaCatalog | None = None

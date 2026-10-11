@@ -113,6 +113,7 @@ class RoleSpec:
     num_predict: int
     schema_name: str | None
     surfaces: list[str]
+    output_schema: str | None = None
 
     def request_kwargs(self) -> dict:
         return {"temperature": self.temperature, "top_p": self.top_p,
@@ -160,6 +161,7 @@ class Registry:
             num_predict=int(cfg.get("num_predict", 700)),
             schema_name=cfg.get("schema"),
             surfaces=list(cfg.get("surfaces") or []),
+            output_schema=cfg.get("output_schema") or cfg.get("schema"),
         )
 
     # ------------------------------------------------------------ saglayici
@@ -222,6 +224,19 @@ class Registry:
                 family=s.get("family") or "nemotron",
                 max_context=int(s.get("context_tokens", 16384)),
                 max_concurrency=int(s.get("max_concurrency", 8)),
+            )
+        elif provider in ("openrouter", "open_router"):
+            from .providers.openrouter import OpenRouterModel
+            m = OpenRouterModel(
+                model_id=model_id,
+                base_url=str(s.get("endpoint")
+                             or os.environ.get("OPENROUTER_BASE_URL",
+                                               "https://openrouter.ai/api/v1")),
+                api_key=str(s.get("api_key")
+                            or os.environ.get("OPENROUTER_API_KEY", "")),
+                family=s.get("family") or "space_bunny",
+                max_context=int(s.get("context_tokens", 65536)),
+                max_concurrency=int(s.get("max_concurrency", 4)),
             )
         else:
             # ollama (varsayilan) — laptop davranisi degismedi

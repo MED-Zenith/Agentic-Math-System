@@ -24,8 +24,19 @@ roles:
     top_p: 1.0
     num_predict: 900
     schema: proof_attempt
+    output_schema: math_probe_v1
     prompt: src/reinmann/prompts/roles/mathematician.en.md
     surfaces: [A:UNJUSTIFIED_STEP, A:CONTEXT_LEAK, A:INDEPENDENT_REDUCTION]
+
+  R:FORMALIZER:
+    slot: reinmann-formalizer-7b
+    temperature: 0.1          # Lean formalizasyonunda yuksek belirlilik
+    top_p: 0.95
+    num_predict: 600
+    schema: lean_package
+    output_schema: lean_package
+    prompt: src/reinmann/prompts/roles/proof_engineer.en.md
+    surfaces: [A:SCOPE_MISMATCH, A:TYPE_MISMATCH, A:HYPOTHESIS_UNMET]
 
   R:PROOF_ENGINEER:
     slot: math-v3
@@ -33,6 +44,7 @@ roles:
     top_p: 0.95
     num_predict: 500
     schema: lean_package
+    output_schema: lean_package
     prompt: src/reinmann/prompts/roles/proof_engineer.en.md
     surfaces: [A:SCOPE_MISMATCH, A:TYPE_MISMATCH, A:HYPOTHESIS_UNMET]
 
@@ -42,6 +54,17 @@ roles:
     top_p: 0.95
     num_predict: 700
     schema: attack_report
+    output_schema: audit_report_v1
+    prompt: src/reinmann/prompts/roles/adversary.en.md
+    surfaces: [A:COUNTEREXAMPLE_CERTIFIED, A:BOUNDARY_CASE, A:EQUIVALENCE_TEST]
+
+  R:ADVERSARIAL_AUDITOR:
+    slot: math-v3
+    temperature: 0.7
+    top_p: 0.95
+    num_predict: 700
+    schema: attack_report
+    output_schema: audit_report_v1
     prompt: src/reinmann/prompts/roles/adversary.en.md
     surfaces: [A:COUNTEREXAMPLE_CERTIFIED, A:BOUNDARY_CASE, A:EQUIVALENCE_TEST]
 
@@ -61,6 +84,26 @@ roles:
     schema: verifier_package
     prompt: src/reinmann/prompts/roles/verifier.en.md
     surfaces: [A:STRATEGY_ATTACK, A:LIBRARY_CONFLICT, A:INDEPENDENT_REBUILD]
+
+  R:FORMATTER:
+    slot: reinmann-qwen35-slm
+    temperature: 0.1          # Format donusumunde yuksek belirlilik
+    top_p: 0.95
+    num_predict: 500
+    schema: proof_attempt
+    output_schema: claim_extraction_v1
+    prompt: src/reinmann/prompts/roles/mathematician.en.md
+    surfaces: [A:CONTEXT_LEAK]
+
+  R:CLAIM_EXTRACTOR:
+    slot: reinmann-qwen35-slm
+    temperature: 0.1
+    top_p: 0.95
+    num_predict: 500
+    schema: proof_attempt
+    output_schema: claim_extraction_v1
+    prompt: src/reinmann/prompts/roles/mathematician.en.md
+    surfaces: [A:CONTEXT_LEAK]
 
   # --- Kesif ve formulasyon ---------------------------------------------
   R:HYPOTHESIS_GENERATOR:
@@ -84,6 +127,7 @@ roles:
     temperature: 0.3
     num_predict: 700
     schema: failure_pattern
+    output_schema: math_probe_v1
     prompt: src/reinmann/prompts/roles/library_curator.en.md
     surfaces: [A:ASSUMPTION_DEPENDENCY]
 

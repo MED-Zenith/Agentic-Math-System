@@ -200,6 +200,7 @@ def rebuild():
 
     # 3. Populate Claims table (Insert as OPEN, insert citations, then promote to KNOWN)
     known_citations_map = {
+        "M0_00_HEAT_FLOW_CALIBRATION_TOY_MODEL": ["RODGERS_TAO_2020", "NEWMAN_1976"],
         "M0_01_HARDY_INFINITY_ZEROS": ["HARDY_1914"],
         "M0_02_RODGERS_TAO_LOWER_BOUND": ["RODGERS_TAO_2020", "NEWMAN_1976"],
         "M0_03_MONTGOMERY_PAIR_CORRELATION_GUE": ["MONTGOMERY_1973"],
@@ -212,8 +213,17 @@ def rebuild():
         "CLAIM_ROBIN_CRITERION_FINITE_5040_5041": ["ROBIN_1984"],
     }
 
-    # Add Robin Equivalence if not present
+    # Add Calibration Toy Model & Robin Equivalence if not present
     existing_claim_ids = {r[0] for r in existing_claims}
+    if "M0_00_HEAT_FLOW_CALIBRATION_TOY_MODEL" not in existing_claim_ids:
+        existing_claims.append((
+            "M0_00_HEAT_FLOW_CALIBRATION_TOY_MODEL",
+            "The polynomial model H_t(x) = x^2 - 1 - 2t identically satisfies the unit heat PDE partial_t H + partial_xx H = 0 with exact root collision at t = -1/2.",
+            "RODGERS_TAO_UNIT_PDE",
+            "KNOWN_THEOREM",
+            now,
+            now
+        ))
     if "M0_04_ROBIN_CRITERION_EQUIVALENCE" not in existing_claim_ids:
         existing_claims.append((
             "M0_04_ROBIN_CRITERION_EQUIVALENCE",

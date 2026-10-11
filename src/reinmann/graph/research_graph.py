@@ -10,12 +10,20 @@ Kullanıcının Orijinal Anayasası (docs/SYSTEM_BLUEPRINT.md §1 & §5.1):
 """
 from __future__ import annotations
 
+import hashlib
 import threading
 from collections import defaultdict, deque
 from typing import Any, Iterator
 
 from .model import (CircularReasoningError, EdgeRelation, GraphEdge, GraphNode,
                     NodeKind, NodeStatus)
+
+
+def compute_mathematical_signature(statement: str, definition_hash: str = "") -> str:
+    """Computes deterministic SHA-256 signature for mathematical proposition and definition context."""
+    normalized_stmt = " ".join(statement.strip().split())
+    raw = f"{normalized_stmt}::{definition_hash}".encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
 
 
 class ResearchGraph:
@@ -35,8 +43,49 @@ class ResearchGraph:
 
     def add_node(self, node: GraphNode) -> GraphNode:
         with self._lock:
+            # Otomatik imza hesapla (properties içinde yoksa)
+            if "signature" not in node.properties:
+                node.properties["signature"] = self.compute_signature(
+                    node.statement, node.properties.get("definition_hash", "")
+                )
             self._nodes[node.id] = node
             return node
+
+    def compute_signature(self, statement: str, definition_hash: str = "") -> str:
+        return compute_mathematical_signature(statement, definition_hash)
+
+    def count_verified_with_signature(self, signature: str) -> int:
+        """Returns the count of verified nodes in the proof DAG matching this signature."""
+        with self._lock:
+            count = 0
+            for node in self._nodes.values():
+                status_val = node.status.value if isinstance(node.status, NodeStatus) else str(node.status)
+                if status_val in ("VERIFIED", "KNOWN_THEOREM"):
+                    sig = node.properties.get("signature") or self.compute_signature(
+                        node.statement, node.properties.get("definition_hash", "")
+                    )
+                    if sig == signature:
+                        count += 1
+            return count
+
+    def get_recent_verified_signatures(self, n: int = 3) -> list[str]:
+        """Returns mathematical signatures of recently verified nodes in descending chronological order."""
+        with self._lock:
+            verified_nodes = [
+                node for node in self._nodes.values()
+                if (node.status.value if isinstance(node.status, NodeStatus) else str(node.status)) in ("VERIFIED", "KNOWN_THEOREM")
+            ]
+            verified_nodes.sort(key=lambda x: getattr(x, "created_at", 0.0), reverse=True)
+            sigs: list[str] = []
+            for node in verified_nodes:
+                sig = node.properties.get("signature") or self.compute_signature(
+                    node.statement, node.properties.get("definition_hash", "")
+                )
+                if sig and sig not in sigs:
+                    sigs.append(sig)
+                if len(sigs) >= n:
+                    break
+            return sigs
 
     def get_node(self, node_id: str) -> GraphNode | None:
         with self._lock:

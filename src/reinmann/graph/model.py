@@ -28,6 +28,11 @@ class NodeStatus(str, Enum):
     ACCEPTED = "ACCEPTED"
     REVISION_REQUIRED = "REVISION_REQUIRED"
     REFUTED = "REFUTED"
+    KNOWN_THEOREM = "KNOWN_THEOREM"
+    KNOWN_CONDITIONAL = "KNOWN_CONDITIONAL"
+    KNOWN_CONDITIONAL_ON_RH = "KNOWN_CONDITIONAL_ON_RH"
+    KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS = "KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS"
+    KNOWN_CONDITIONAL_ON_ZERO_DENSITY = "KNOWN_CONDITIONAL_ON_ZERO_DENSITY"
 
 
 class NodeKind(str, Enum):
@@ -65,6 +70,148 @@ class EdgeRelation(str, Enum):
 class CircularReasoningError(Exception):
     """İspat zincirinde L_n -> ... -> L_n döngüsü oluştuğunda fırlatılır."""
     pass
+
+
+class SandboxPromotionError(PermissionError):
+    """Sandbox / Keşif grafı doğrudan VERIFIED statüsü atamaya çalıştığında fırlatılır."""
+    pass
+
+
+class FirewallViolationError(PermissionError):
+    """Kanıt DAG'ı doğrulanmamış keşif düğümünü kanıtlanmış öncül olarak kullanmaya çalıştığında fırlatılır."""
+    pass
+
+
+class RedundantVerificationError(FirewallViolationError):
+    """Aynı matematiksel imza 3+ kez doğrulanmış, yeni alan keşfedilmeli."""
+    pass
+
+
+class ImplicitRHAssumptionError(ValueError):
+    """Gizli veya döngüsel RH varsayımı (ör. 'spektrumu zeta sıfırları olan öz-eşlenik operatör') tespit edildiğinde fırlatılır."""
+    pass
+
+
+class ImplicitRHViaZeroDistributionError(ImplicitRHAssumptionError):
+    """NC-9: Sıfırların kritik doğru üzerinde olduğunu varsayarak (koşulsuz) çıkarım yapıldığında fırlatılır."""
+    pass
+
+
+class ConditionalToUnconditionalPromotionError(PermissionError):
+    """NC-10: Koşullu bir savı (KNOWN_CONDITIONAL_*) koşulsuz (VERIFIED/KNOWN_THEOREM) terfi ettirmeye çalışırken fırlatılır."""
+    pass
+
+
+class EulerProductOutsideDomainError(ValueError):
+    """NC-11: Euler çarpımını Re(s) > 1 bölgesi dışında veya sınırsız kullanmaya çalışırken fırlatılır."""
+    pass
+
+
+class ContourShiftWithoutTailBoundError(ValueError):
+    """NC-12: Kontür kaydırmada kuyruk sınırı (tail bound) veya decay şartı olmaksızın integral hesabı yapıldığında fırlatılır."""
+    pass
+
+
+class ExplicitFormulaTruncationError(ValueError):
+    """NC-13: Açık formül (explicit formula) kesilip hata terimi / kalan sınırı verilmediğinde fırlatılır."""
+    pass
+
+
+class ZeroSimplicityAssumptionError(ValueError):
+    """NC-14: Sıfırların basitliği (simple zeros) açık bir koşul olmadan varsayıldığında fırlatılır."""
+    pass
+
+
+class NumericalEvidenceAsProofError(PermissionError):
+    """NC-15: Sonlu sayıda sıfır hesabı gibi sayısal kanıtları kesin teorem kanıtı (VERIFIED) saymaya çalışırken fırlatılır."""
+    pass
+
+
+class DefinitionDriftError(PermissionError, ValueError):
+    """NC-16: Sertifikanın bağlı olduğu tanım hash'i ile güncel kavram tanım hash'i uyuşmadığında fırlatılır."""
+    pass
+
+
+class SpeculationStatus(str, Enum):
+    """GPT-6 Astra Faz 2 Çok Boyutlu Keşif Durum Modeli (P2.0).
+
+    Fikir üretme izni geniş; doğruluk statüsü verme yetkisi dar olmalıdır.
+    Sandbox yanlış bir şeyi doğru sayma izni değil; henüz doğrulanmamış bir şeyi
+    açık statüsüyle geliştirme izni verir.
+    """
+    NEEDS_DEFINITION = "NEEDS_DEFINITION"
+    TESTABLE_CONJECTURE = "TESTABLE_CONJECTURE"
+    EMPIRICALLY_SUPPORTED = "EMPIRICALLY_SUPPORTED"
+    INCONCLUSIVE = "INCONCLUSIVE"
+    COUNTEREXAMPLE_CANDIDATE = "COUNTEREXAMPLE_CANDIDATE"
+    FORMALIZATION_CANDIDATE = "FORMALIZATION_CANDIDATE"
+    PROVED_UNDER_EXPLICIT_ASSUMPTIONS = "PROVED_UNDER_EXPLICIT_ASSUMPTIONS"
+    VERIFIED_TARGET = "VERIFIED_TARGET"
+    KNOWN_CONDITIONAL_ON_RH = "KNOWN_CONDITIONAL_ON_RH"
+    KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS = "KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS"
+    KNOWN_CONDITIONAL_ON_ZERO_DENSITY = "KNOWN_CONDITIONAL_ON_ZERO_DENSITY"
+
+
+@dataclass
+class ConceptRecord:
+    """GPT-6 Astra Faz 2 Kavram Kaydı Şeması (P2.1).
+
+    İçerik değiştiğinde sürüm (definition_version) değişir.
+    Eski deney ve eleştiriler eski sürüme bağlı kalır.
+    """
+    concept_id: str
+    definition_version: int = 1
+    informal_motivation: str = ""
+    formal_definition: str = ""
+    ambient_theory: str = "ComplexAnalysis"  # Örn: FunctionalAnalysis, SpectralTheory, PDE
+    assumptions: list[str] = field(default_factory=list)
+    claimed_connections: list[str] = field(default_factory=list)
+    testable_predictions: list[str] = field(default_factory=list)
+    falsification_tests: list[str] = field(default_factory=list)
+    known_obstructions: list[str] = field(default_factory=list)
+    provenance: dict[str, Any] = field(default_factory=dict)
+    resource_budget: dict[str, Any] = field(default_factory=dict)
+    is_new_axiom: bool = False  # Yeni Tanım (False) vs Yeni Aksiyom (True)
+    definition_hash: str = ""
+    assumption_context_hash: str = ""
+    definition_state: str = "VERSIONED"
+    experimental_state: str = "UNTESTED"
+    formalization_state: str = "INFORMAL"
+    verification_state: str = "UNVERIFIED"
+    created_at: float = field(default_factory=time.time)
+
+    def __post_init__(self) -> None:
+        if not self.definition_hash and self.formal_definition:
+            import hashlib
+            self.definition_hash = hashlib.sha256(self.formal_definition.strip().encode("utf-8")).hexdigest()
+        if not self.assumption_context_hash:
+            import hashlib
+            sorted_assumptions = sorted(str(a).strip() for a in self.assumptions)
+            self.assumption_context_hash = hashlib.sha256(";".join(sorted_assumptions).encode("utf-8")).hexdigest()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "concept_id": self.concept_id,
+            "definition_version": self.definition_version,
+            "informal_motivation": self.informal_motivation,
+            "formal_definition": self.formal_definition,
+            "ambient_theory": self.ambient_theory,
+            "assumptions": list(self.assumptions),
+            "claimed_connections": list(self.claimed_connections),
+            "testable_predictions": list(self.testable_predictions),
+            "falsification_tests": list(self.falsification_tests),
+            "known_obstructions": list(self.known_obstructions),
+            "provenance": dict(self.provenance),
+            "resource_budget": dict(self.resource_budget),
+            "is_new_axiom": self.is_new_axiom,
+            "definition_hash": self.definition_hash,
+            "assumption_context_hash": self.assumption_context_hash,
+            "definition_state": self.definition_state,
+            "experimental_state": self.experimental_state,
+            "formalization_state": self.formalization_state,
+            "verification_state": self.verification_state,
+            "created_at": self.created_at,
+        }
 
 
 @dataclass
