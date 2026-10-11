@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-KERNEL = "muhafz/reinmann-math-omega-27b-ultra-tpu-trainer"
+KERNEL = "muhafz/reinmann-27b-v5gold-tpu"
 DATASET = "muhafz/reinmann-math-omega-real-dataset"
 LOG = ROOT / "reports" / "tpu_training_monitor.log"
 OUT_DIR = ROOT / "reports" / "tpu_training_output"

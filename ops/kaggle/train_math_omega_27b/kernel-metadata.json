@@ -1,12 +1,12 @@
 {
-  "id": "muhafz/reinmann-math-omega-27b-ultra-tpu-trainer",
-  "title": "reinmann-math-omega-27b-ultra-tpu-trainer",
-  "code_file": "train_math_omega_qlora_t4x2.ipynb",
+  "id": "muhafz/reinmann-27b-v5gold-tpu",
+  "title": "reinmann-27b-v5gold-tpu",
+  "code_file": "train_tpu27b_v5gold.ipynb",
   "language": "python",
   "kernel_type": "notebook",
   "is_private": true,
-  "enable_gpu": true,
-  "enable_tpu": false,
+  "enable_gpu": false,
+  "enable_tpu": true,
   "enable_internet": true,
   "dataset_sources": [
     "muhafz/reinmann-math-omega-real-dataset"
