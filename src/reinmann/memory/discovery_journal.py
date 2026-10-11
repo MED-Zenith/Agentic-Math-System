@@ -222,16 +222,18 @@ class DiscoveryJournal:
                 entries = [self._row_to_entry(r) for r in rows]
 
         if not entries:
-            return "### [KEÅÄ°F GÃœNLÃœÄÃœ / NEGATÄ°F HAFIZA]: KayÄ±tlÄ± aktif engel veya baÅŸarÄ±sÄ±z rota bulunmuyor."
+            # GLM audit F7: sabit cift-mojibake (UTF-8 -> cp1252) tasiyordu;
+            # test kapsamiyla eslessin diye temiz UTF-8 Turkce'ye cevrildi.
+            return "### [KEŞİF GÜNLÜĞÜ / NEGATİF HAFIZA]: Kayıtlı aktif engel veya başarısız rota bulunmuyor."
 
-        lines = [f"### [KEÅÄ°F GÃœNLÃœÄÃœ / NEGATÄ°F HAFIZA] (Ä°lgili {len(entries)} epistemik ders):"]
+        lines = [f"### [KEŞİF GÜNLÜĞÜ / NEGATİF HAFIZA] ( İlgili {len(entries)} epistemik ders):"]
         for i, entry in enumerate(entries, 1):
             sev_badge = f"[{entry.severity}]"
             type_badge = f"<{entry.entry_type}>"
-            claims_str = f" (Ä°lgili iddialar: {', '.join(entry.related_claim_ids)})" if entry.related_claim_ids else ""
+            claims_str = f" (İlgili iddialar: {', '.join(entry.related_claim_ids)})" if entry.related_claim_ids else ""
             lines.append(f"{i}. {sev_badge} {type_badge} {entry.summary}{claims_str}")
         lines.append(
-            "\n*UYARI: YukarÄ±daki rotalar ve safsatalar daha Ã¶nce kesin olarak Ã§Ã¼rÃ¼tÃ¼lmÃ¼ÅŸtÃ¼r veya tÄ±kanmÄ±ÅŸtÄ±r. "
-            "AynÄ± geÃ§ersiz adÄ±mlarÄ± tekrarlamayÄ±n.*"
+            "\n*UYARI: Yukarıdaki rotalar ve safsatalar daha önce kesin olarak çürütülmüştür veya tıkanmıştır. "
+            "Aynı geçersiz adımları tekrarlamayın.*"
         )
         return "\n".join(lines)
