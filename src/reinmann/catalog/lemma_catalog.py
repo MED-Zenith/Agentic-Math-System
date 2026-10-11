@@ -24,7 +24,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Generator, Iterable
+from typing import Any, Generator, Iterable, Optional
 
 from reinmann.catalog.schema_v12 import apply_core_schema
 
@@ -121,7 +121,7 @@ class LemmaCatalog:
                     kind TEXT NOT NULL,
                     status TEXT NOT NULL,
                     claim_status TEXT NOT NULL CHECK(claim_status IN ('KNOWN_THEOREM', 'KNOWN_CONDITIONAL', 'VERIFIED_COMPUTATION', 'OPEN', 'FALSE_KNOWN')),
-                    attempt_status TEXT NOT NULL CHECK(attempt_status IN ('ORACLE_VERIFIED', 'FORMALLY_VERIFIED', 'REFUTED', 'INCONCLUSIVE', 'LITERATURE_CONSISTENT', 'UNVERIFIED_SURVIVED_REVIEW')),
+                    attempt_status TEXT NOT NULL CHECK(attempt_status IN ('ORACLE_VERIFIED', 'INTERVAL_CERTIFIED', 'FORMALLY_VERIFIED', 'REFUTED', 'REVIEW_REJECTED', 'INCONCLUSIVE', 'LITERATURE_CONSISTENT', 'UNVERIFIED_SURVIVED_REVIEW')),
                     run_id TEXT NOT NULL DEFAULT 'default',
                     assumptions_json TEXT NOT NULL DEFAULT '[]',
                     tags_json TEXT NOT NULL DEFAULT '[]',
@@ -136,7 +136,7 @@ class LemmaCatalog:
                     is_control INTEGER NOT NULL DEFAULT 0,
                     full_text_hash TEXT NOT NULL,
                     oracle_artifact_hash TEXT,
-                    verification_scope TEXT NOT NULL CHECK(verification_scope IN ('EXACT_ARITHMETIC', 'SYMBOLIC_IDENTITY', 'INTERVAL_CERTIFIED', 'FLOAT_HEURISTIC', 'LITERATURE_MATCH', 'NONE')),
+                    verification_scope TEXT NOT NULL CHECK(verification_scope IN ('EXACT_ARITHMETIC', 'SYMBOLIC_IDENTITY', 'INTERVAL_CERTIFIED', 'LEAN_KERNEL', 'ANALYTIC_QUADRATURE', 'FLOAT_HEURISTIC', 'LITERATURE_MATCH', 'NONE')),
                     refutation_kind TEXT,
                     CHECK(NOT (claim_status = 'KNOWN_THEOREM' AND attempt_status = 'REFUTED')),
                     CHECK(NOT (attempt_status = 'ORACLE_VERIFIED' AND verification_scope NOT IN ('EXACT_ARITHMETIC', 'SYMBOLIC_IDENTITY', 'INTERVAL_CERTIFIED')))
@@ -270,6 +270,12 @@ class LemmaCatalog:
         convention = convention_id or "STANDARD"
         claim_id = claim_registry_id or f"CLAIM_{lemma_id}"
 
+        # GLM audit K5: VERIFIED_COMPUTATION claim'i DOĞRUDAN insert edilemez
+        # (trg_prevent_verified_computation_claim_insert). Sözleşme: OPEN olarak
+        # girilir; sertifikalı deneme (ORACLE_VERIFIED / INTERVAL_CERTIFIED) kaydedildikten
+        # SONRA trigger'ın kendi denetiminden geçerek terfi ettirilir.
+        wants_verified_computation = claim_status == "VERIFIED_COMPUTATION"
+
         # Guard: REFUTED requires an actual counterexample artifact
         if attempt_status == "REFUTED" and (not oracle_artifact_hash or len(oracle_artifact_hash) == 0):
             attempt_status = "REVIEW_REJECTED"
@@ -330,11 +336,12 @@ class LemmaCatalog:
                 else:
                     target_claim_id = claim_id
                     wants_known = claim_status in ("KNOWN_THEOREM", "KNOWN_CONDITIONAL")
+                    insert_claim_status = "OPEN" if (wants_known or wants_verified_computation) else claim_status
                     conn.execute("""
                         INSERT OR IGNORE INTO claims (
                             claim_id, canonical_statement, text_hash, convention_id, claim_status, created_at, updated_at
                         ) VALUES (?, ?, ?, ?, ?, ?, ?);
-                    """, (target_claim_id, clean_stmt, full_text_hash, convention, "OPEN" if wants_known else claim_status, now, now))
+                    """, (target_claim_id, clean_stmt, full_text_hash, convention, insert_claim_status, now, now))
                     if citation_ids:
                         for cit_id in citation_ids:
                             conn.execute("INSERT OR IGNORE INTO claim_citations (claim_id, citation_id) VALUES (?, ?);", (target_claim_id, cit_id))
@@ -368,6 +375,21 @@ class LemmaCatalog:
                 attempt_id, target_claim_id, run_id, round_idx, attempt_status, verification_scope,
                 oracle_artifact_hash, None, refutation_reason, refutation_kind, actual_derivation, now
             ))
+
+            # GLM audit K5: VERIFIED_COMPUTATION terfisi — meşru yol. Yalnızca bu
+            # deneme sertifikalıysa denenir; koşullar tutmazsa trigger reddeder ve
+            # claim OPEN kalır (fail-soft, trigger yetkilidir — bypass YOK).
+            if wants_verified_computation and attempt_status in ("ORACLE_VERIFIED", "INTERVAL_CERTIFIED"):
+                try:
+                    conn.execute(
+                        "UPDATE claims SET claim_status = 'VERIFIED_COMPUTATION', updated_at = ? WHERE claim_id = ?;",
+                        (now, target_claim_id),
+                    )
+                except sqlite3.IntegrityError as exc:
+                    logger.warning(
+                        "VERIFIED_COMPUTATION terfisi trigger tarafından reddedildi (claim %s OPEN kalıyor): %s",
+                        target_claim_id, exc,
+                    )
 
             # 3. Maintain compatibility lemmas table
             conn.execute("""

@@ -82,7 +82,7 @@ TABLES: dict[str, str] = {
             artifact_hash TEXT NOT NULL,
             claim_id TEXT NOT NULL REFERENCES claims(claim_id) ON DELETE RESTRICT,
             convention_id TEXT NOT NULL REFERENCES conventions(convention_id) ON DELETE RESTRICT,
-            verification_scope TEXT NOT NULL CHECK(verification_scope IN ('EXACT_ARITHMETIC', 'SYMBOLIC_IDENTITY', 'INTERVAL_CERTIFIED')),
+            verification_scope TEXT NOT NULL CHECK(verification_scope IN ('EXACT_ARITHMETIC', 'SYMBOLIC_IDENTITY', 'INTERVAL_CERTIFIED', 'LEAN_KERNEL', 'ANALYTIC_QUADRATURE')),
             engine_1_name TEXT NOT NULL,
             engine_1_family TEXT NOT NULL,
             engine_1_role TEXT NOT NULL CHECK(engine_1_role IN ('CERTIFYING', 'SYMBOLIC', 'EXACT_INTEGER', 'NUMERICAL_CROSSCHECK')),
@@ -120,13 +120,15 @@ TABLES: dict[str, str] = {
             )),
             verification_scope TEXT NOT NULL CHECK(verification_scope IN (
                 'EXACT_ARITHMETIC', 'SYMBOLIC_IDENTITY', 'INTERVAL_CERTIFIED',
+                'LEAN_KERNEL', 'ANALYTIC_QUADRATURE',
                 'FLOAT_HEURISTIC', 'LITERATURE_MATCH', 'NONE'
             )),
             oracle_artifact_hash TEXT,
             lean4_proof_hash TEXT,
             refutation_reason TEXT,
             refutation_kind TEXT CHECK(refutation_kind IS NULL OR refutation_kind IN (
-                'COUNTEREXAMPLE_WITNESS', 'PDE_COLLISION_WITNESS', 'ANALYTIC_OBSTRUCTION'
+                'COUNTEREXAMPLE_WITNESS', 'PDE_COLLISION_WITNESS', 'ANALYTIC_OBSTRUCTION',
+                'DEDUCTIVE_GAP'
             )),
             derivation_text TEXT NOT NULL,
             timestamp REAL NOT NULL,
