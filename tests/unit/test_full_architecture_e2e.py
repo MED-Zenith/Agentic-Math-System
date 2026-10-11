@@ -147,11 +147,16 @@ class TestReinmannEndToEndArchitecture(unittest.TestCase):
         # Event Bus'a yayınlanır -> FormalVerificationGate otomatik devreye girer
         self.bus.publish(full_candidate_event)
 
-        # Formal verification sonucu kütükte KERNEL_CHECK_PASSED olarak görünmeli
+        # GLM audit F2.2 — FAIR-CLOSED sözleşme: Lean 4 çekirdeği ÇALIŞMADAN
+        # KERNEL_CHECK_PASSED ÜRETİLEMEZ. Bu ortamda lean ikilisi yok/boş kod
+        # verilmediğinden kapı INCONCLUSIVE ile FAIL yayınlar; PASSED kütükte
+        # HİÇ görünmez (eski test simülasyon geçişini mühürleyordu).
         history = self.bus.get_history(EventType.KERNEL_CHECK_PASSED)
-        self.assertEqual(len(history), 1)
-        self.assertTrue(history[0].payload["ready_for_human_review"])
-        self.assertIn("NİHAİ ÇÖZÜM ADAYI RAPORU", history[0].payload["candidate_report"])
+        self.assertEqual(len(history), 0, "kernel çalışmadan PASSED üretilmemeli")
+        failed_history = self.bus.get_history(EventType.KERNEL_CHECK_FAILED)
+        self.assertEqual(len(failed_history), 1)
+        self.assertIn("INCONCLUSIVE", failed_history[0].payload["error"])
+        self.assertFalse(failed_history[0].payload["ready_for_human_review"])
 
         # -------------------------------------------------------------------
         # 6. MODEL FLYWHEEL & TERFİ KAPISI (§6)

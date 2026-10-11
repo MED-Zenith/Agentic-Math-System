@@ -394,6 +394,8 @@ class DeBruijnNewmanPipelineRunner:
 
         # Step 2 & 3: Process claims
         promoted_claims = []
+        awaiting_kernel: list[str] = []          # GLM audit F2.2
+        unconditional_refused: list[str] = []    # GLM audit F2.2/F2.3
         for claim in probe.claims:
             # 2. Lean Gate Check if attempt present
             if claim.lean_statement_attempt:
@@ -451,30 +453,91 @@ class DeBruijnNewmanPipelineRunner:
                 status=SpeculationStatus.FORMALIZATION_CANDIDATE,
             )
 
+            # GLM audit F2.2/F2.3 — UYDURMA SERTİFİKA YOLU KAPALI:
+            #   * lean_code statik denetimi tek başına VERIFIED yazamaz; gerçek
+            #     kernel-check'ten LEAN_KERNEL sertifikası gelmedikçe terfi RED.
+            #   * Sertifikasız/açık-varsayımsız iddialar için residual-0
+            #     SYMBOLIC_IDENTITY sertifikası ÜRETİLMEZ (eski kod üretiyordu).
+            #   * Açık varsayımlı (koşullu) iddialar PARTIAL_RESULT olarak
+            #     terfi edebilir (VERIFIED DEĞİL — INV-01 ihlali değildir).
+            promoted = None
             if claim.lean_statement_attempt:
-                promoted = self.firewall.promote_to_proof(
-                    speculation_node_id=claim.claim_id,
-                    lean_code=claim.lean_statement_attempt,
-                )
+                try:
+                    promoted = self.firewall.promote_to_proof(
+                        speculation_node_id=claim.claim_id,
+                        lean_code=claim.lean_statement_attempt,
+                    )
+                except PermissionError as exc:
+                    entry_id = f"JOURN_AWAIT_KERNEL_{claim.claim_id}_{int(time.time()*1000)}"
+                    self.journal.add_entry(
+                        JournalEntry(
+                            entry_id=entry_id,
+                            episode_id=episode_id,
+                            role="R:VERIFIER",
+                            entry_type="OBSTACLE",
+                            summary=f"Kernel-check çalıştırılmadan terfi reddedildi (INV-01): {exc}",
+                            details={"claim_id": claim.claim_id, "awaiting": "kernel_check"},
+                            related_claim_ids=[claim.claim_id],
+                            severity="HIGH",
+                        )
+                    )
+                    awaiting_kernel.append(claim.claim_id)
+            elif claim.assumptions:
+                try:
+                    promoted = self.firewall.promote_to_proof(
+                        speculation_node_id=claim.claim_id,
+                    )
+                except PermissionError as exc:
+                    entry_id = f"JOURN_NO_EVIDENCE_{claim.claim_id}_{int(time.time()*1000)}"
+                    self.journal.add_entry(
+                        JournalEntry(
+                            entry_id=entry_id,
+                            episode_id=episode_id,
+                            role="R:VERIFIER",
+                            entry_type="OBSTACLE",
+                            summary=f"Koşullu terfi reddedildi: {exc}",
+                            details={"claim_id": claim.claim_id},
+                            related_claim_ids=[claim.claim_id],
+                            severity="HIGH",
+                        )
+                    )
+                    unconditional_refused.append(claim.claim_id)
             else:
-                cert = create_certificate(
-                    certificate_id=f"CERT_{claim.claim_id}",
-                    statement=claim.statement,
-                    definition_closure_hash=claim.definition_hash,
-                    assumption_context_hash=compute_statement_hash(" ".join(claim.assumptions)) if claim.assumptions else "EMPTY",
-                    verification_scope="SYMBOLIC_IDENTITY",
-                    verifier_identity="CASOracle:SymPy",
-                    verifier_version="1.0",
-                    scoped_proposition=claim.statement,
-                    payload={"residual": 0},
-                    created_at=time.time(),
+                entry_id = f"JOURN_NO_EVIDENCE_{claim.claim_id}_{int(time.time()*1000)}"
+                self.journal.add_entry(
+                    JournalEntry(
+                        entry_id=entry_id,
+                        episode_id=episode_id,
+                        role="R:VERIFIER",
+                        entry_type="OBSTACLE",
+                        summary=(
+                            "Doğrulama kanıtı yok (kernel/oracle); uydurma sertifika "
+                            "üretilmez — INV-01 gereği terfi reddedildi."
+                        ),
+                        details={"claim_id": claim.claim_id, "awaiting": "kernel_oracle_verification"},
+                        related_claim_ids=[claim.claim_id],
+                        severity="HIGH",
+                    )
                 )
-                promoted = self.firewall.promote_to_proof(
-                    speculation_node_id=claim.claim_id,
-                    certificate=cert,
-                )
+                unconditional_refused.append(claim.claim_id)
 
-            promoted_claims.append(promoted.id)
+            if promoted is not None:
+                promoted_claims.append(promoted.id)
+
+        if not promoted_claims:
+            if awaiting_kernel:
+                return {
+                    "status": "AWAITING_KERNEL_CHECK",
+                    "promoted_claims": [],
+                    "awaiting_kernel_check": awaiting_kernel,
+                    "claims_count": 0,
+                }
+            return {
+                "status": "NO_VERIFICATION_EVIDENCE",
+                "promoted_claims": [],
+                "refused": unconditional_refused,
+                "claims_count": 0,
+            }
 
         return {
             "status": "VERIFIED_PROMOTED",

@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import sqlite3
 import threading
 import time
@@ -30,7 +31,10 @@ from reinmann.catalog.schema_v12 import apply_core_schema
 
 logger = logging.getLogger("reinmann.catalog")
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parents[3] / "data" / "knowledge_catalog.db"
+# GLM audit O11/F7: testler ÜRETİM kataloğuna yazmasın — REINMANN_STATE_DB
+# ortam değişkeni varsa katalog da onu kullanır (testler DB kopyasıyla çalışır).
+DEFAULT_DB_PATH = Path(os.environ.get("REINMANN_STATE_DB",
+                                      str(Path(__file__).resolve().parents[3] / "data" / "knowledge_catalog.db")))
 
 
 class ClaimIdentityConflict(Exception):
