@@ -312,6 +312,12 @@ class DeBruijnNewmanPhase3Engine:
         payload = {
             "t_value": report.t,
             "z_range": list(report.z_range),
+            # GLM audit O9: INTERVAL_CERTIFIED kapsami icin ZORUNLU alanlar —
+            # onceki payload bunlari icermiyordu; verify_certificate_integrity
+            # SCOPE_VIOLATION donduruyordu (vacuous test bunu maskeliyordu).
+            "interval_enclosure": f"[{report.z_range[0]}, {report.z_range[1]}]",
+            "bounds": [float(report.z_range[0]), float(report.z_range[1])],
+            "radius": max((r.radius for r in report.roots_found), default=0.0),
             "root_count": len(report.roots_found),
             "roots": roots_summary,
             "is_certified_global_rh_bound": False,
@@ -322,6 +328,7 @@ class DeBruijnNewmanPhase3Engine:
             },
         }
 
+        flint_v = flint.__version__ if (HAS_FLINT and hasattr(flint, "__version__")) else "none"
         return create_certificate(
             certificate_id=f"CERT_PHASE3_ROOT_SCAN_T_{str(report.t).replace('.', '_').replace('-', 'neg')}_{int(time.time())}",
             statement=stmt,
@@ -329,7 +336,7 @@ class DeBruijnNewmanPhase3Engine:
             assumption_context_hash=hashlib.sha256(b"COMPACT_INTERVAL_Z_ASSUMPTION_V1").hexdigest(),
             verification_scope="INTERVAL_CERTIFIED",
             verifier_identity="DeBruijnNewmanPhase3Engine:ArbBisection",
-            verifier_version="flint-3.1.2+arb",
+            verifier_version=f"flint-{flint_v}+arb",
             scoped_proposition=scoped_prop,
             payload=payload,
             created_at=time.time(),
