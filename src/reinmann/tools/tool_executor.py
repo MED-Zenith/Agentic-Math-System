@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -326,7 +327,10 @@ class ToolExecutor:
                 "ivt_left_endpoint": cert.ivt_left_endpoint,
                 "ivt_right_endpoint": cert.ivt_right_endpoint,
                 "ivt_sign_change_certified": cert.ivt_sign_change_certified,
-                "radius": 0.0,
+                # GLM audit F3.1: GERÇEK kapsül yarıçapı. radius_bits, log2 ölçekli
+                # Arb top yarıçapıdır (2^-bits; tipik ~1e-40 mertebesi).
+                # Eski sabit radius=0.0 uydurması kaldırıldı.
+                "radius": math.ldexp(1.0, -int(cert.radius_bits)),
                 "radius_bits": cert.radius_bits,
                 "proposition": f"Non-trivial zero {index} isolated at {cert.t_enclosure}",
             }
@@ -340,8 +344,10 @@ class ToolExecutor:
             b_val = float(args.get("b", 12.0))
             pieces = int(args.get("pieces", 64))
 
-            a_q = flint.fmpq(int(round(a_val * 1000)), 1000)
-            b_q = flint.fmpq(int(round(b_val * 1000)), 1000)
+            # GLM audit F3.1: uçlar artık 3 ondalığa YUVARLANMIYOR — float'un
+            # TAM ikili değeri fmpq'ye dönüşür (as_integer_ratio ile kesin).
+            a_q = flint.fmpq(*a_val.as_integer_ratio())
+            b_q = flint.fmpq(*b_val.as_integer_ratio())
 
             res = self.flint_isolator.certify_no_zero_by_subdivision(a_q, b_q, pieces=pieces)
             certified = bool(res.get("certified_no_zero", False))
@@ -352,7 +358,8 @@ class ToolExecutor:
                 "certified_no_zero": certified,
                 "subdivisions": pieces,
                 "pieces_not_excluded": res.get("pieces_not_excluded", 0),
-                "radius": 0.0,
+                # Dışlama aralığının gerçek yarıçapı (yarım genişlik).
+                "radius": abs(b_val - a_val) / 2.0,
                 "proposition": f"Zeta zero exclusion certified on [{a_val}, {b_val}]",
             }
             if certified:
@@ -373,7 +380,9 @@ class ToolExecutor:
                 "interval_enclosure": diff_enc,
                 "bounds": [0.0, float(n)],
                 "inequality_holds": holds,
-                "radius": 0.0,
+                # GLM audit F3.1: gerçek Arb fark-topu yarıçapı (flint_isolator
+                # payload'ından); uydurma 0.0 kaldırıldı.
+                "radius": res.get("diff_radius"),
                 "proposition": f"Robin criterion certified for n={n}",
             }
             if holds:
@@ -387,7 +396,8 @@ class ToolExecutor:
                 "pair": res,
                 "interval_enclosure": "[0, 1]",
                 "bounds": [0.0, 1.0],
-                "radius": 0.0,
+                # Gerçek yarım genişlik (bounds [0,1]).
+                "radius": 0.5,
                 "proposition": "Lehmer pair separation certified",
             }
             return True, output, None

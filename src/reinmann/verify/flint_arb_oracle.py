@@ -270,6 +270,11 @@ class FlintArbZeroIsolator:
             "sigma_exact_integer": s,
             "threshold_enclosure": str(threshold),
             "diff_enclosure": str(diff),
+            # GLM audit F3.1: sayısal top sınırları da payload'da — tüketiciler
+            # string parse etmek zorunda kalmadan gerçek yarıçapa ulaşır.
+            "diff_lower": float(diff.lower()),
+            "diff_upper": float(diff.upper()),
+            "diff_radius": float(diff.rad()),
             "inequality_holds": holds,
             "inequality_fails": fails,
             "engine": self.version,
