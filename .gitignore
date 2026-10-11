@@ -44,3 +44,6 @@ data/datasets/
 
 # Kimlik Bilgileri Klasoru (API Keys / Credentials)
 credentials/
+
+# Lightning checkpoint Kaggle staging (icerik Kaggle'da yasayan dataset)
+# temp/ klasoru yerel calisma alanidir
