@@ -235,21 +235,23 @@ class TelemetryCollector:
         rejections = self._rejections.get(episode_id, [])
 
         lines: list[str] = []
+        from reinmann.utils.number_formatter import fmt_duration, fmt_int, fmt_pct
         lines.append(f"# REINMANN Research Episode Report — `{episode_id}`\n")
         lines.append(f"- **Target Hypothesis**: {target_hypothesis}")
         lines.append(f"- **Outcome**: `{outcome}`")
         lines.append(f"- **Turns Completed**: {m.turns_completed}")
-        lines.append(f"- **Total Tokens Consumed**: {m.total_tokens:,}")
-        lines.append(f"- **Total Duration**: {m.total_duration_ms / 1000.0:.2f} s\n")
+        lines.append(f"- **Total Tokens Consumed**: {fmt_int(m.total_tokens)}")
+        lines.append(f"- **Total Duration**: {fmt_duration(m.total_duration_ms / 1000.0)}\n")
 
         lines.append("## 1. Quantitative Telemetry Metrics\n")
         lines.append("| Metric | Count | Rate |")
         lines.append("|---|---|---|")
-        lines.append(f"| **Verified Proof DAG Nodes** | {m.verified_nodes_count} | 100% Sound |")
-        lines.append(f"| **Firewall Interceptions** | {m.firewall_rejections_count} | {m.firewall_rejection_rate:.1%} |")
-        lines.append(f"| **Schema Violations** | {m.schema_violations_count} | — |")
-        lines.append(f"| **Tool / CAS Executions** | {m.tool_executions_count} | {m.tool_success_rate:.1%} success |")
-        lines.append(f"| **Tool / CAS Failures** | {m.tool_failures_count} | — |\n")
+        # GLM audit R16: '100% Sound' SABİT iddiası kaldırıldı — yalnız sayı.
+        lines.append(f"| **Verified Proof DAG Nodes** | {fmt_int(m.verified_nodes_count)} | — |")
+        lines.append(f"| **Firewall Interceptions** | {fmt_int(m.firewall_rejections_count)} | {fmt_pct(m.firewall_rejection_rate, 1)}% |")
+        lines.append(f"| **Schema Violations** | {fmt_int(m.schema_violations_count)} | — |")
+        lines.append(f"| **Tool / CAS Executions** | {fmt_int(m.tool_executions_count)} | {fmt_pct(m.tool_success_rate, 1)}% success |")
+        lines.append(f"| **Tool / CAS Failures** | {fmt_int(m.tool_failures_count)} | — |\n")
 
         lines.append("## 2. Promoted Proof DAG Theorems\n")
         if verified_nodes:
@@ -276,9 +278,36 @@ class TelemetryCollector:
         lines.append("")
 
         lines.append("## 4. Epistemic Soundness Audit\n")
-        lines.append("- [x] **No Unconditional RH Infiltration**: Checked by Negative Controls NC-9 .. NC-16.")
-        lines.append("- [x] **No Unverified Claims in Proof DAG**: All promoted nodes cryptographically bound to certificate hashes.")
-        lines.append("- [x] **Zero `sorry` Tolerance**: Lean kernel and schema filters verified.")
+        # GLM audit R16: sabit '[x]' onay kutuları VERİYE BAĞLİ hale getirildi —
+        # doğrulanmamış özellikler doğrulanmış gibi sunulamaz.
+        rh_hits = sum(
+            1 for rej in rejections
+            if "ImplicitRH" in str(rej.get("violation_type", ""))
+            or "ImplicitRH" in str(rej.get("kind", ""))
+        )
+        rh_ok = rh_hits == 0
+        lines.append(
+            f"- [{'x' if rh_ok else ' '}] **No Unconditional RH Infiltration**: "
+            f"{'no NC-9 rejections recorded' if rh_ok else f'{rh_hits} ImplicitRH rejection(s) recorded'} (NC-9..NC-16)."
+        )
+        if verified_nodes:
+            unbound = [n["node_id"] for n in verified_nodes if not n.get("certificate_hash")]
+            bound_ok = not unbound
+            lines.append(
+                f"- [{'x' if bound_ok else ' '}] **Promoted nodes cryptographically bound**: "
+                f"{len(verified_nodes) - len(unbound)}/{len(verified_nodes)} carry a certificate hash"
+                + ("" if bound_ok else f"; UNBOUND: {unbound}")
+            )
+        else:
+            lines.append("- [x] **Promoted nodes cryptographically bound**: no promoted nodes this episode.")
+        sorry_hits = sum(
+            1 for rej in rejections if "sorry" in str(rej.get("violation_type", "")).lower()
+        )
+        lines.append(
+            f"- [{'x' if sorry_hits == 0 else ' '}] **Zero `sorry` Tolerance**: "
+            f"{'no sorry-related rejections' if sorry_hits == 0 else f'{sorry_hits} sorry rejection(s)'}"
+            " (gate + schema filters)."
+        )
         lines.append("")
 
         return "\n".join(lines)
