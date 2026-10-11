@@ -152,6 +152,19 @@ class GapTracker:
             ).fetchall()
             return [self._row_to_record(r) for r in rows]
 
+    @staticmethod
+    def _escape_like(value: str) -> str:
+        """GLM audit F3.4: LIKE desenine giren değerlerde joker karakterleri kaçırır.
+
+        % ve _ kullanıcı/metin verisinde geçerse joker DAVRANIR (yanlış gap'in
+        çözülmesine yol açar); ESCAPE '\\' ile birlikte kullanılır.
+        """
+        return (
+            value.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+        )
+
     def mark_resolved(self, problem_signature: str, missing_lemma: str) -> bool:
         """Marks a gap as RESOLVED when the required lemma is verified."""
         prob_sig = " ".join(problem_signature.strip().split())
@@ -162,11 +175,16 @@ class GapTracker:
                 """
                 UPDATE open_gaps
                 SET status = 'RESOLVED'
-                WHERE (problem_signature = ? OR problem_signature LIKE ?)
-                  AND (missing_lemma = ? OR missing_lemma LIKE ?)
+                WHERE (problem_signature = ? OR problem_signature LIKE ? ESCAPE '\\')
+                  AND (missing_lemma = ? OR missing_lemma LIKE ? ESCAPE '\\')
                   AND status = 'OPEN';
                 """,
-                (prob_sig, f"%{prob_sig}%", lemma_sig, f"%{lemma_sig}%"),
+                (
+                    prob_sig,
+                    f"%{self._escape_like(prob_sig)}%",
+                    lemma_sig,
+                    f"%{self._escape_like(lemma_sig)}%",
+                ),
             )
             conn.commit()
             return cursor.rowcount > 0

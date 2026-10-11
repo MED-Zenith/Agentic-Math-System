@@ -346,9 +346,25 @@ class CertifiedIsolator:
         """
         Exact count (with multiplicity) of zeta zeros in [sigma_lo, sigma_hi] x [a, b],
         certified via the argument principle on the positively oriented boundary.
+
+        GLM audit F3.3 — KUTUP KISITI (belgelenmiş zorunlu koşul):
+        ζ(s)'nin TEK kutbu s = 1 + 0i'dedir. Dikdörtgen bu noktayı içerir ya da
+        sınırından geçirirse (i) kontur üzerinde ζ tanımsızdır ve (ii) argüman
+        prensibi zeros − poles sayar; winding number sıfır sayisi OLMAZ.
+        Bu durum fail-closed olarak REDDEDİLİR — çağıran taraf kutbu dışlayan
+        bir kontur seçmelidir. (Varsayılan [0.4, 0.6] şeridi güvenlidir.)
         """
         if not (sigma_lo < sigma_hi and a < b):
             raise IsolationError("degenerate rectangle")
+        one_q = fmpq(1)
+        zero_q = fmpq(0)
+        if (sigma_lo <= one_q <= sigma_hi) and (a <= zero_q <= b):
+            raise IsolationError(
+                "zeta pole (s=1+0i) inside or on the contour: the argument "
+                "principle would count zeros MINUS poles (off by one), and zeta "
+                "is undefined on the contour boundary. Choose a rectangle that "
+                "excludes s=1."
+            )
         if self.eval_count > self.max_total_pieces:
             raise BudgetExhausted("evaluation budget exhausted")
 
@@ -382,6 +398,8 @@ class CertifiedIsolator:
         payload = {
             "engine": "FLINT_ARB_WINDING",
             "precision_bits": self.prec_bits,
+            # GLM audit F3.3: kutbun dışlandığına dair kayıt (s=1 kontur dışında).
+            "zeta_pole_excluded": True,
             "rectangle": {
                 "sigma_lo": f"{sigma_lo.p}/{sigma_lo.q}",
                 "sigma_hi": f"{sigma_hi.p}/{sigma_hi.q}",
