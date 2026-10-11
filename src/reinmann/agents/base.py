@@ -184,7 +184,31 @@ class Agent:
 
         for attempt in range(1, max_attempts + 1):
             t0 = time.perf_counter()
-            ex, usage = self.model.generate(req)
+            # GLM audit F4.2 (audit O5): saglayici istisnalari (socket timeout,
+            # bozuk JSON govde, json.JSONDecodeError, ...) AJANI OLDUREMEZ.
+            # Eskiden run() icinde model.generate etrafinda try yoktu — tek
+            # ag/parse hatasi butun koşuyu dusuruyordu. Artik kontrollü
+            # basarisizlik + geri bildirimli retry.
+            try:
+                ex, usage = self.model.generate(req)
+            except Exception as exc:  # noqa: BLE001
+                dt = time.perf_counter() - t0
+                err_msg = f"PROVIDER_ERROR {type(exc).__name__}: {exc}"
+                res.trace.append(StepTrace(
+                    f"generate#{attempt}", False, err_msg, dt))
+                if attempt == max_attempts:
+                    res.error = err_msg
+                    res.trace.append(StepTrace(
+                        "abandon", False, "PROVIDER_ERROR — son deneme"))
+                    break
+                backoff = [0, 4, 16][min(attempt, 2)]
+                if backoff:
+                    time.sleep(backoff)
+                req = req.with_feedback(err_msg, attempt)
+                res.trace.append(StepTrace(
+                    "retry", True,
+                    f"geri bildirim verildi; butce {req.num_predict}"))
+                continue
             res.extracted, res.usage = ex, usage
             res.raw_text = ex.raw
             dt = time.perf_counter() - t0

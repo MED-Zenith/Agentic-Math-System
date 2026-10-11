@@ -198,6 +198,8 @@ class NvidiaNimModel:
                 cold_start_s=0.0,
             )
 
-            done_reason = "length" if finish == "length" else finish
+            # GLM audit F4.2: no-op 'length if x==length else x' kaldırıldı —
+            # finish_reason dogrudan geçirilir (extract TRUNCATED icin kullanir).
+            done_reason = finish
             ex = extract(raw, schema=req.schema, done_reason=done_reason)
             return ex, usage

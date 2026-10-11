@@ -91,9 +91,11 @@ class VLLMModel:
                                         timeout=15) as r:
                 data = json.loads(r.read().decode("utf-8"))
             ids = [m.get("id", "") for m in data.get("data", [])]
-            out["available"] = self.model_id in ids or not ids
+            # GLM audit F4.2: bos model listesi artik 'available' DEMEZ (fail-closed).
+            # Eski: model_id in ids or not ids -> bos liste her modeli 'uygun' sanirdi.
+            out["available"] = self.model_id in ids
             out["served"] = ids
-            out["ok"] = True
+            out["ok"] = bool(ids) and out["available"]
         except Exception as exc:  # noqa: BLE001
             out["error"] = f"{type(exc).__name__}: {exc}"
             return out
@@ -182,8 +184,11 @@ class VLLMModel:
             cold_start_s=0.0,
         )
 
-        # done_reason eslemesi: vLLM 'length' -> TRUNCATED
-        done_reason = "length" if finish == "length" else finish
+        # GLM audit F4.2: 'length if finish=="length" else finish' tam bir
+        # no-op'tu. finish_reason zaten OpenAI-uyumlu ('length'/'stop'/...);
+        # extract() done_reason=='length' kontrolünü TRUNCATED siniflamasi icin
+        # kullanir — dogrudan geçir.
+        done_reason = finish
         ex = extract(raw, schema=req.schema, done_reason=done_reason)
         if ex.ok:
             usage.cold_start_s = 0.0
