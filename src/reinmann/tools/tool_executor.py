@@ -32,6 +32,23 @@ try:
 except ImportError:
     HAS_FLINT = False
 
+# GLM audit K6/F5.1: flint_arb_oracle koşulsuz `import flint` yapar; bu modül
+# agent_loop -> tool_executor zincirinin tepesinde import edildiği için flint
+# olmayan ortamda TÜM orkestratör import'ta çöküyordu. Artık guarded import:
+# core-only kurulumda araç zarif biçimde devre dışı kalır, agent_loop yine
+# importlanabilir. Tam sertifikalı hesap için 'pip install reinmann[verify]'
+# (python-flint dahil) önerilir.
+try:
+    from reinmann.verify.flint_arb_oracle import FlintArbZeroIsolator, get_flint_isolator
+    FLINT_ORACLE_IMPORT_ERROR: Optional[str] = None
+except ImportError as _flint_oracle_exc:  # pragma: no cover - flint yoksa
+    FLINT_ORACLE_IMPORT_ERROR = (
+        f"python-flint kurulu değil ({_flint_oracle_exc}); sertifikalı "
+        "interval hesapları için 'pip install reinmann[verify]' çalıştırın."
+    )
+    FlintArbZeroIsolator = None  # type: ignore[assignment, misc]
+    get_flint_isolator = None  # type: ignore[assignment]
+
 from reinmann.gate.formal_verification_gate import verify_lean_formalization
 from reinmann.llm.schemas.math_probe_v1 import ToolRequest
 from reinmann.verify.cas_oracle import CASOracle, get_cas_oracle
@@ -65,10 +82,14 @@ class ToolExecutor:
     def __init__(
         self,
         cas_oracle: Optional[CASOracle] = None,
-        flint_isolator: Optional[FlintArbZeroIsolator] = None,
+        flint_isolator: Optional["FlintArbZeroIsolator"] = None,
     ) -> None:
         self.cas_oracle = cas_oracle or get_cas_oracle()
-        self.flint_isolator = flint_isolator or get_flint_isolator()
+        if get_flint_isolator is None:
+            # GLM audit F5.1: flint yok — araç zarif biçimde devre dışı.
+            self.flint_isolator = None
+        else:
+            self.flint_isolator = flint_isolator or get_flint_isolator()
 
     def execute(
         self,
@@ -91,14 +112,15 @@ class ToolExecutor:
                 verifier_version = f"sympy-{sp.__version__}"
 
             elif engine_normalized in {"flint_arb", "flint", "arb"}:
-                if not HAS_FLINT:
+                if not HAS_FLINT or get_flint_isolator is None or self.flint_isolator is None:
                     return ToolExecutionResult(
                         success=False,
                         engine=request.engine,
                         task=task,
                         output={},
                         artifact_hash="",
-                        error_message="python-flint library is not available in environment.",
+                        error_message=FLINT_ORACLE_IMPORT_ERROR
+                            or "python-flint library is not available in environment.",
                         execution_time_ms=(time.time() - start_time) * 1000.0,
                     )
                 success, output, err = self._execute_flint_arb(task, args)
