@@ -27,7 +27,7 @@ CKPT_STAGE = ROOT / "temp" / "ckpt_stage"
 KAGGLE_DS = "muhafz/reinmann-qlora-checkpoints"
 
 STUDIO_NAME = os.environ.get("REINMANN_STUDIO", "reinmann-qlora-27b")
-TEAMSPACE = os.environ.get("REINMANN_TEAMSPACE", "muhafz")
+TEAMSPACE = os.environ.get("REINMANN_TEAMSPACE", "general")
 
 
 def log(msg: str) -> None:
@@ -48,6 +48,9 @@ def load_env() -> None:
             v = v.strip().strip('"').strip("'")
             if k and v:
                 os.environ.setdefault(k, v)
+    # Headless auth (ADIM 3 tanisindan): USER_ID + API_KEY Basic token gerekiyor.
+    os.environ.setdefault(
+        "LIGHTNING_USER_ID", "8d2806ca-6efc-4030-9625-cd6f2ae58f50")
 
 
 def kaggle(args: list[str]) -> subprocess.CompletedProcess:
@@ -57,7 +60,10 @@ def kaggle(args: list[str]) -> subprocess.CompletedProcess:
 
 def get_studio():
     from lightning_sdk import Studio
-    return Studio(name=STUDIO_NAME, teamspace=TEAMSPACE)
+    from lightning_sdk.utils.resolve import _get_authed_user
+    u = _get_authed_user()
+    os.environ["LIGHTNING_USERNAME"] = u.name
+    return Studio(name=STUDIO_NAME, teamspace=TEAMSPACE, user=u.name)
 
 
 def run_in_studio(cmd: str) -> str:
