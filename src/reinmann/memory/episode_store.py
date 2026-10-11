@@ -1,5 +1,5 @@
 """
-src/reinmann/memory/episode_store.py — Episode Persistence & State Store
+src/reinmann/memory/episode_store.py â€” Episode Persistence & State Store
 """
 from __future__ import annotations
 
@@ -9,11 +9,12 @@ import threading
 import time
 from contextlib import contextmanager
 from enum import Enum
+import os
 from pathlib import Path
 from typing import Any, Generator, Optional
 from pydantic import BaseModel, Field
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parents[3] / "data" / "knowledge_catalog.db"
+DEFAULT_DB_PATH = Path(os.environ.get("REINMANN_STATE_DB", str(Path(__file__).resolve().parents[3] / "data" / "knowledge_catalog.db")))
 MIGRATION_PATH = Path(__file__).resolve().parents[3] / "migrations" / "004_episodes.sql"
 
 

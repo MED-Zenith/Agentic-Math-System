@@ -146,12 +146,23 @@ class ToolExecutor:
             asmp_hash = assumption_context_hash or hashlib.sha256(b"EMPTY_ASSUMPTIONS").hexdigest()
 
             # Construct verified payload meeting certificate scope requirements
+            # GLM audit F2.2: payload değerleri ARTIK gerçek hesap sonucuna bağlıdır;
+            # uydurma (hardcoded) residual=0 kaldırıldı.
+            payload: Optional[dict[str, Any]] = None
             if scope == "SYMBOLIC_IDENTITY":
-                payload = {
-                    "residual": 0,
-                    "output": output,
-                    "artifact_hash": artifact_hash,
-                }
+                actual_residual = output.get("residual")
+                if actual_residual == 0:
+                    payload = {
+                        "residual": 0,
+                        "output": output,
+                        "artifact_hash": artifact_hash,
+                    }
+                else:
+                    # Gerçek hesap residual=0 DEMEDİ -> sertifika üretilmez.
+                    logger.info(
+                        "SYMBOLIC_IDENTITY certificate NOT issued for %s:%s "
+                        "(actual residual: %r)", request.engine, task, actual_residual,
+                    )
             elif scope == "INTERVAL_CERTIFIED":
                 interval_enc = output.get("interval_enclosure", output.get("t_enclosure", output.get("diff_enclosure", "[0, 0]")))
                 bounds = output.get("bounds", [0.0, 0.0])
@@ -172,18 +183,19 @@ class ToolExecutor:
             else:
                 payload = {"output": output, "artifact_hash": artifact_hash}
 
-            cert = create_certificate(
-                certificate_id=cert_id,
-                statement=stmt,
-                definition_closure_hash=def_hash,
-                assumption_context_hash=asmp_hash,
-                verification_scope=scope,
-                verifier_identity=verifier_identity,
-                verifier_version=verifier_version,
-                scoped_proposition=str(output.get("proposition", stmt)),
-                payload=payload,
-                created_at=time.time(),
-            )
+            if payload is not None:
+                cert = create_certificate(
+                    certificate_id=cert_id,
+                    statement=stmt,
+                    definition_closure_hash=def_hash,
+                    assumption_context_hash=asmp_hash,
+                    verification_scope=scope,
+                    verifier_identity=verifier_identity,
+                    verifier_version=verifier_version,
+                    scoped_proposition=str(output.get("proposition", stmt)),
+                    payload=payload,
+                    created_at=time.time(),
+                )
 
         return ToolExecutionResult(
             success=success,
@@ -274,12 +286,16 @@ class ToolExecutor:
                 "n": n,
                 "details": verdict.details,
                 "residual": 0 if verdict.verified else 1,
-                "proposition": f"Robin inequality holds for n={n}",
+                "proposition": f"Robin inequality {'holds' if verdict.verified else 'VIOLATED'} for n={n} (oracle: {verdict.status})",
             }
             return verdict.verified, output, None if verdict.verified else verdict.details
 
         else:
-            # Generic safe algebraic evaluation
+            # Generic safe algebraic evaluation — bu bir DOĞRULAMA DEĞİLDİR.
+            # GLM audit F2.2: herhangi bir ifadeyi simplify etmek "residual=0"
+            # demek değildir; eski kod sabit residual=0 üretip her parse edilebilir
+            # ifadeye SYMBOLIC_IDENTITY sertifikası basıyordu. Artık residual=None
+            # → sertifika kapısı (yukarıda) sertifikayı ÜRETMEZ.
             expr_str = str(args.get("expr", ""))
             if not expr_str:
                 return False, {}, f"Unknown SymPy task '{task}' and no 'expr' provided."
@@ -288,8 +304,8 @@ class ToolExecutor:
                 output = {
                     "expr": expr_str,
                     "simplified": str(sp.simplify(e)),
-                    "residual": 0,
-                    "proposition": expr_str,
+                    "residual": None,
+                    "proposition": f"Symbolic evaluation of {expr_str} (not an identity check)",
                 }
                 return True, output, None
             except Exception as e:

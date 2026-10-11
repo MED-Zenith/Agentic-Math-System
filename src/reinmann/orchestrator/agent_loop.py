@@ -15,7 +15,7 @@ from reinmann.curriculum.milestones import (
 )
 from reinmann.gate.formal_verification_gate import verify_lean_formalization
 from reinmann.graph.firewall import VerificationFirewall
-from reinmann.graph.model import NodeStatus, SpeculationStatus
+from reinmann.graph.model import ConceptRecord, NodeStatus, SpeculationStatus
 from reinmann.graph.research_graph import ResearchGraph, compute_mathematical_signature
 from reinmann.graph.speculation_graph import SpeculationGraph
 from reinmann.llm.schema_validator import validate_output
@@ -26,7 +26,7 @@ from reinmann.memory.gap_tracker import GapRecord, GapTracker
 from reinmann.orchestrator.turn_budget import TurnBudgetManager
 from reinmann.telemetry.metrics import TelemetryCollector
 from reinmann.tools.tool_executor import ToolExecutionResult, ToolExecutor
-from reinmann.verify.certificate import compute_statement_hash, create_certificate
+from reinmann.verify.certificate import PROMOTABLE_SCOPES, compute_statement_hash
 
 logger = logging.getLogger("reinmann.orchestrator.loop")
 
@@ -420,43 +420,104 @@ class AgentLoop:
                 self.episode_store.update_state(episode_id, current_state)
 
                 # Add to speculation graph then promote
+                # GLM audit F2.2: varsayımlı (koşullu) iddialar için CONCEPT kaydı
+                # oluşturulur; promote_to_proof varsayımları concept'ten okuyarak
+                # iddiayı PARTIAL_RESULT (koşullu) dalına yönlendirir.
+                concept_id: Optional[str] = None
+                if claim.assumptions:
+                    concept_id = f"CONCEPT_{claim.claim_id}"
+                    self.spec_graph.register_concept(ConceptRecord(
+                        concept_id=concept_id,
+                        informal_motivation="Conditional claim (explicit assumptions)",
+                        formal_definition=claim.statement,
+                        assumptions=list(claim.assumptions),
+                    ))
                 self.spec_graph.add_speculation(
                     node_id=claim.claim_id,
                     statement=claim.statement,
                     status=SpeculationStatus.FORMALIZATION_CANDIDATE,
+                    concept_id=concept_id,
                     properties={"definition_hash": claim.definition_hash, "type": claim.type},
                 )
 
+                # GLM audit F2.2 — UYDURMA SERTİFİKA YOLU KAPALI (INV-01/INV-29):
+                # Önceki kod, kanıt denemesi olmayan her iddia için
+                # residual=0'lık SYMBOLIC_IDENTITY sertifikası UYDURUYORDU. Artık:
+                #   1) lean_code: yalnızca gerçek kernel-check'ten gelen LEAN_KERNEL
+                #      sertifikasıyla terfi eder; statik denetim yalnızca negatif
+                #      kontrol amaçlıdır (firewall fail-closed PermissionError atar).
+                #   2) tool_cert: yalnızca PROMOTABLE_SCOPES içindeki gerçek oracle
+                #      sertifikaları terfi ettirir.
+                #   3) İkisi de yoksa iddia TERFİ ETMEZ — kanıt beklenir.
+                promoted_node = None
+                promote_refusal: str | None = None
                 if claim.lean_statement_attempt:
+                    try:
+                        promoted_node = self.firewall.promote_to_proof(
+                            speculation_node_id=claim.claim_id,
+                            lean_code=claim.lean_statement_attempt,
+                            certificate=(tool_cert if tool_cert is not None
+                                        and tool_cert.verification_scope == "LEAN_KERNEL"
+                                        else None),
+                        )
+                    except PermissionError as exc:
+                        promote_refusal = (
+                            f"Lean statik denetimi yeterli değil; kernel-check "
+                            f"çalıştırılmadı (INV-01): {exc}"
+                        )
+                elif tool_cert is not None and tool_cert.verification_scope in PROMOTABLE_SCOPES:
                     promoted_node = self.firewall.promote_to_proof(
                         speculation_node_id=claim.claim_id,
-                        lean_code=claim.lean_statement_attempt,
+                        certificate=tool_cert,
                     )
+                elif claim.assumptions:
+                    # GLM audit F2.2 (denge): AÇIK varsayımlı (koşullu) iddialar
+                    # sertifika olmadan da PARTIAL_RESULT olarak terfi edebilir —
+                    # bu yol VERIFIED yazmaz (INV-01'i ihlal etmez); firewall
+                    # bunu koşullu düğüm dalına yönlendirir, NC-9/örtük-RH ve
+                    # döngüsellik denetimleri yine çalışır.
+                    try:
+                        promoted_node = self.firewall.promote_to_proof(
+                            speculation_node_id=claim.claim_id,
+                        )
+                    except PermissionError as exc:
+                        promote_refusal = f"Koşullu terfi reddedildi: {exc}"
                 else:
-                    cert = tool_cert or create_certificate(
-                        certificate_id=f"CERT_{claim.claim_id}_{turn_idx}",
-                        statement=claim.statement,
-                        definition_closure_hash=claim.definition_hash,
-                        assumption_context_hash=compute_statement_hash(" ".join(claim.assumptions)) if claim.assumptions else "EMPTY",
-                        verification_scope="SYMBOLIC_IDENTITY",
-                        verifier_identity="CASOracle:SymPy",
-                        verifier_version="1.0",
-                        scoped_proposition=claim.statement,
-                        payload={"residual": 0},
-                        created_at=time.time(),
+                    promote_refusal = (
+                        "Doğrulama kanıtı yok (tool sertifikası bulunamadı); "
+                        "uydurma sertifika üretilmez — kernel/oracle doğrulaması bekleniyor."
                     )
-                    promoted_node = self.firewall.promote_to_proof(
-                        speculation_node_id=claim.claim_id,
-                        certificate=cert,
+
+                if promoted_node is None:
+                    entry_id = f"AWAIT_VERIFICATION_{claim.claim_id}_{turn_idx}"
+                    self.journal.add_entry(
+                        JournalEntry(
+                            entry_id=entry_id,
+                            episode_id=episode_id,
+                            role="R:VERIFIER",
+                            entry_type="OBSTACLE",
+                            summary=promote_refusal or "unknown refusal",
+                            details={"claim_id": claim.claim_id, "awaiting": "kernel_oracle_verification"},
+                            related_claim_ids=[claim.claim_id],
+                            severity="HIGH",
+                        )
                     )
+                    obstacles.append(promote_refusal or "promotion refused")
+                    continue
 
                 turn_promoted.append(promoted_node.id)
                 promoted_claims.append(promoted_node.id)
 
-                # Record verified node in telemetry
-                scope_name = cert.verification_scope if 'cert' in locals() and cert else ("LEAN_KERNEL" if claim.lean_statement_attempt else "SYMBOLIC_IDENTITY")
-                verifier_name = cert.verifier_identity if 'cert' in locals() and cert else ("Lean4Kernel" if claim.lean_statement_attempt else "CASOracle:SymPy")
-                cert_hash = cert.certificate_hash if 'cert' in locals() and cert else ""
+                # Record verified node in telemetry — GLM audit: bayat 'cert' yerel
+                # değişkeni kaldırıldı; kapsam/doğrulayıcı bilgisi GERÇEK kaynaktan gelir.
+                if tool_cert is not None:
+                    scope_name = tool_cert.verification_scope
+                    verifier_name = tool_cert.verifier_identity
+                    cert_hash = tool_cert.certificate_hash
+                elif claim.lean_statement_attempt:
+                    scope_name, verifier_name, cert_hash = "LEAN_KERNEL", "Lean4Kernel", ""
+                else:
+                    scope_name, verifier_name, cert_hash = "CONDITIONAL_ASSUMPTIONS", "Firewall:ConditionalBranch", ""
                 self.telemetry.record_verified_node(
                     episode_id=episode_id,
                     node_id=promoted_node.id,
@@ -467,6 +528,19 @@ class AgentLoop:
                 )
 
             duration_ms = (time.time() - turn_start) * 1000.0
+
+            # GLM audit R5: 0-iddia/0-terfi SUCCESS kapısı KAPALI. Model hiç iddia
+            # üretmemişse ya da üretilen hiçbir iddia doğrulama kanıtı kazanamadıysa
+            # tur BAŞARISIZDIR — sessiz boş başarı yok.
+            if not turn_promoted and not turn_failed:
+                turn_failed = True
+                if parsed_probe.claims:
+                    fail_reason = (
+                        f"Terfi edilen iddia yok ({len(parsed_probe.claims)} claim işlendi, "
+                        "0 terfi): kernel/oracle doğrulama kanıtı eksik (INV-01)."
+                    )
+                else:
+                    fail_reason = "Model 0 iddia üretti; doğrulanacak içerik yok."
 
             if turn_failed:
                 obstacles.append(fail_reason)

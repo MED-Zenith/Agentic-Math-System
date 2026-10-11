@@ -71,17 +71,43 @@ class CASOracle:
         engine_2_verdict: str,
         input_payload: dict,
         output_payload: dict,
+        engine_1_family: str = "SYMPY_CAS",
+        engine_2_family: str = "FLOAT_NUMPY",
+        engine_1_role: str = "SYMBOLIC",
+        engine_2_role: str = "NUMERICAL_CROSSCHECK",
     ) -> None:
+        """Artifact'ı oracle defterine yazar.
+
+        GLM audit O1/F2.2 düzeltmeleri:
+          - Rol/aile artık ÇAĞRAN tarafından kapsama göre verilir; INTERVAL_CERTIFIED
+            için engine_1 mutlaka CERTIFYING olmalıdır (schema_v12 CHECK).
+          - _norm artık gerçek verdict dizgilerini doğru PASS/FAIL'e çevirir
+            (önceki önek-eşleşmesi "INEQUALITY_HOLDS_..."yi INCONCLUSIVE'a düşürüp
+            geçerli artifact'ların yazımını engelliyordu).
+        """
         if not self.db_path.exists():
             return
 
         def _norm(v: str) -> str:
-            return "PASS" if v.startswith("PASS") else ("FAIL" if v.startswith("FAIL") else "INCONCLUSIVE")
+            v = str(v).strip().upper()
+            if v.startswith("PASS"):
+                return "PASS"
+            if v.startswith("FAIL"):
+                return "FAIL"
+            if "INCONCLUSIVE" in v:
+                return "INCONCLUSIVE"
+            # "INEQUALITY_HOLDS_DIFF_...", "CERTIFIED_BALL_HOLDS_LOWER_..." => PASS
+            if "HOLDS" in v:
+                return "PASS"
+            # "INEQUALITY_FAILS_DIFF_...", "CERTIFIED_BALL_FAILS_UPPER_..." => FAIL
+            if "FAILS" in v:
+                return "FAIL"
+            return "INCONCLUSIVE"
 
         try:
             conn = sqlite3.connect(str(self.db_path), timeout=30.0)
             conn.execute("PRAGMA foreign_keys = ON;")
-            
+
             # If artifact already exists, do nothing (immutable append-only table)
             if conn.execute(
                 "SELECT 1 FROM oracle_artifacts WHERE artifact_hash = ? AND claim_id = ? AND verification_scope = ?",
@@ -106,11 +132,11 @@ class CASOracle:
                     engine_1_name, engine_1_family, engine_1_role, engine_1_verdict,
                     engine_2_name, engine_2_family, engine_2_role, engine_2_verdict,
                     input_payload, output_payload, created_at
-                ) VALUES (?, ?, ?, ?, ?, 'SYMPY_CAS', 'SYMBOLIC', ?, ?, 'FLOAT_NUMPY', 'NUMERICAL_CROSSCHECK', ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 artifact_hash, claim_registry_id, convention_id, verification_scope,
-                engine_1_name, _norm(engine_1_verdict),
-                engine_2_name, _norm(engine_2_verdict),
+                engine_1_name, engine_1_family, engine_1_role, _norm(engine_1_verdict),
+                engine_2_name, engine_2_family, engine_2_role, _norm(engine_2_verdict),
                 json.dumps(input_payload, ensure_ascii=False),
                 json.dumps(output_payload, ensure_ascii=False),
                 time.time()
@@ -118,7 +144,10 @@ class CASOracle:
             conn.commit()
             conn.close()
         except Exception as exc:
-            logger.warning("Could not persist oracle artifact to DB: %s", exc)
+            # GLM audit O1: sessiz yutma artık UYARI + trace seviyesinde net
+            # teşhisle geliyor; çağıran verdict'i yine de bellekte taşır.
+            logger.warning("Could not persist oracle artifact to DB (claim=%s scope=%s): %s",
+                           claim_registry_id, verification_scope, exc)
 
     def verify_canonical_heat_equation(
         self,
@@ -278,8 +307,22 @@ class CASOracle:
             e2_holds = bool(diff_iv.a > 0) if (diff_iv.a > 0 or diff_iv.b < 0) else None
             e2_verdict = "PASS_MPMATH_IV" if e2_holds else "FAIL_MPMATH_IV"
 
-        both_agree = bool(e1_holds == e2_holds)
-        status = "ORACLE_VERIFIED" if both_agree else "INCONCLUSIVE"
+        # GLM audit F2.2 — Robin eşitsizliği semantiği düzeltmesi:
+        # ÖNCE: both_agree = (e1_holds == e2_holds) → iki motor da eşitsizliğin
+        # BOZULDUĞUNA hemfikirse (n=5040 bilinen istisnası!) verified=True
+        # dönüyordu — yanlış aritmetik iddia sertifikalı VERIFIED oluyordu.
+        # ŞİMDİ: verified yalnızca İKİ motor da "eşitsizlik GEÇERLİ" derse;
+        # ikisi de "geçersiz" derse ORACLE_REFUTED (verified=False);
+        # fikirler ayrışırsa INCONCLUSIVE.
+        both_hold = (e1_holds is True) and (e2_holds is True)
+        both_fail = (e1_holds is False) and (e2_holds is False)
+        if both_hold:
+            status = "ORACLE_VERIFIED"
+        elif both_fail:
+            status = "ORACLE_REFUTED"
+        else:
+            status = "INCONCLUSIVE"
+        verified = bool(both_hold)
 
         payload_in = {"n": n, "formula": "sigma(n) < exp(gamma)*n*ln(ln(n))"}
         payload_out = {
@@ -289,18 +332,28 @@ class CASOracle:
             "inequality_holds": bool(e1_holds),
             "engine_1": {"name": engine_1_name, "verdict": e1_verdict},
             "engine_2": {"name": engine_2_name, "verdict": e2_verdict},
-            "both_agree": bool(both_agree)
+            "both_hold": bool(both_hold),
+            "both_fail": bool(both_fail),
+            "oracle_status": status,
         }
         art_hash = hashlib.sha256(json.dumps(payload_out, sort_keys=True).encode("utf-8")).hexdigest()
 
+        # GLM audit O1: INTERVAL_CERTIFIED için şema CERTIFYING motoru engine_1
+        # yapar; interval/Arb motoru (engine_2) sertifika veren taraftır — persist
+        # sırasında sıralama rollere göre verilir.
         self._persist_artifact(
             art_hash, claim_id, convention_id, "INTERVAL_CERTIFIED",
-            engine_1_name, e1_verdict, engine_2_name, e2_verdict,
-            payload_in, payload_out
+            engine_2_name, e2_verdict,          # CERTIFYING: Arb/mpmath interval motoru
+            engine_1_name, e1_verdict,          # EXACT_INTEGER: SymPy tam sayı aritmetiği
+            payload_in, payload_out,
+            engine_1_family="ARB_INTERVAL" if HAS_FLINT else "MPMATH_IV",
+            engine_2_family="SYMPY_CAS",
+            engine_1_role="CERTIFYING",
+            engine_2_role="EXACT_INTEGER",
         )
 
         return DualOracleVerdict(
-            verified=both_agree,
+            verified=verified,
             status=status,
             verification_scope="INTERVAL_CERTIFIED",
             engine_1_name=engine_1_name,
@@ -310,7 +363,7 @@ class CASOracle:
             details=(
                 f"Robin test at n={n}: sigma({n})={sigma_val}. "
                 f"Arb ball enclosure (Threshold - Sigma): {enclosure_str}. "
-                f"Inequality {'HOLDS' if e1_holds else 'FAILS'}."
+                f"Inequality {'HOLDS' if e1_holds else 'FAILS'}. Oracle status: {status}."
             ),
             artifact_hash=art_hash,
             enclosure_str=enclosure_str,
@@ -353,11 +406,19 @@ class CASOracle:
         }
         art_hash = hashlib.sha256(json.dumps(payload_out, sort_keys=True).encode("utf-8")).hexdigest()
 
+        # GLM audit F2.2: 2. motorun verdict'i artık hesap sonucuna bağlı —
+        # sabit "PASS_TABLE_MATCH" uydurması kaldırıldı.
+        e2_verdict = "PASS_TABLE_MATCH" if contains_zero else "FAIL_TABLE_MISMATCH"
+
         self._persist_artifact(
             art_hash, claim_id, convention_id, "INTERVAL_CERTIFIED",
             f"Flint-Arb-{flint.__version__}", f"ZERO_BALL_{zero_ball}",
-            "SymPy", "PASS_TABLE_MATCH",
-            payload_in, payload_out
+            "SymPy", e2_verdict,
+            payload_in, payload_out,
+            engine_1_family="ARB_INTERVAL",
+            engine_2_family="SYMPY_CAS",
+            engine_1_role="CERTIFYING",
+            engine_2_role="NUMERICAL_CROSSCHECK",
         )
 
         return DualOracleVerdict(
@@ -367,7 +428,7 @@ class CASOracle:
             engine_1_name=f"Flint-Arb-{flint.__version__}",
             engine_1_verdict=f"ENCLOSURE_{zero_ball}",
             engine_2_name="SymPy",
-            engine_2_verdict="PASS",
+            engine_2_verdict=e2_verdict,
             details=f"Arb certified zero ball for gamma_{zero_index}: {zero_ball}. Zeta on ball: {zeta_val}.",
             artifact_hash=art_hash,
             enclosure_str=str(zero_ball),

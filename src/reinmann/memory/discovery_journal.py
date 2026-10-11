@@ -1,5 +1,5 @@
 """
-src/reinmann/memory/discovery_journal.py — Discovery Journal for Persistent Failure Learning
+src/reinmann/memory/discovery_journal.py â€” Discovery Journal for Persistent Failure Learning
 """
 from __future__ import annotations
 
@@ -9,11 +9,12 @@ import sqlite3
 import threading
 import time
 from contextlib import contextmanager
+import os
 from pathlib import Path
 from typing import Any, Generator, Literal, Optional
 from pydantic import BaseModel, Field
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parents[3] / "data" / "knowledge_catalog.db"
+DEFAULT_DB_PATH = Path(os.environ.get("REINMANN_STATE_DB", str(Path(__file__).resolve().parents[3] / "data" / "knowledge_catalog.db")))
 MIGRATION_PATH = Path(__file__).resolve().parents[3] / "migrations" / "003_discovery_journal.sql"
 
 EntryType = Literal[
@@ -221,16 +222,16 @@ class DiscoveryJournal:
                 entries = [self._row_to_entry(r) for r in rows]
 
         if not entries:
-            return "### [KEŞİF GÜNLÜĞÜ / NEGATİF HAFIZA]: Kayıtlı aktif engel veya başarısız rota bulunmuyor."
+            return "### [KEÅÄ°F GÃœNLÃœÄÃœ / NEGATÄ°F HAFIZA]: KayÄ±tlÄ± aktif engel veya baÅŸarÄ±sÄ±z rota bulunmuyor."
 
-        lines = [f"### [KEŞİF GÜNLÜĞÜ / NEGATİF HAFIZA] (İlgili {len(entries)} epistemik ders):"]
+        lines = [f"### [KEÅÄ°F GÃœNLÃœÄÃœ / NEGATÄ°F HAFIZA] (Ä°lgili {len(entries)} epistemik ders):"]
         for i, entry in enumerate(entries, 1):
             sev_badge = f"[{entry.severity}]"
             type_badge = f"<{entry.entry_type}>"
-            claims_str = f" (İlgili iddialar: {', '.join(entry.related_claim_ids)})" if entry.related_claim_ids else ""
+            claims_str = f" (Ä°lgili iddialar: {', '.join(entry.related_claim_ids)})" if entry.related_claim_ids else ""
             lines.append(f"{i}. {sev_badge} {type_badge} {entry.summary}{claims_str}")
         lines.append(
-            "\n*UYARI: Yukarıdaki rotalar ve safsatalar daha önce kesin olarak çürütülmüştür veya tıkanmıştır. "
-            "Aynı geçersiz adımları tekrarlamayın.*"
+            "\n*UYARI: YukarÄ±daki rotalar ve safsatalar daha Ã¶nce kesin olarak Ã§Ã¼rÃ¼tÃ¼lmÃ¼ÅŸtÃ¼r veya tÄ±kanmÄ±ÅŸtÄ±r. "
+            "AynÄ± geÃ§ersiz adÄ±mlarÄ± tekrarlamayÄ±n.*"
         )
         return "\n".join(lines)

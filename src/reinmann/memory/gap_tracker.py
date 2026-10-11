@@ -1,5 +1,5 @@
 """
-src/reinmann/memory/gap_tracker.py — Open Gap Tracking & Priority Queue (Task 13.2)
+src/reinmann/memory/gap_tracker.py â€” Open Gap Tracking & Priority Queue (Task 13.2)
 
 Records mathematical deductive gaps flagged by R:ADVERSARY (e.g. missing bridge lemmas,
 flaw mechanisms) into a persistent priority queue. Automatically prioritizes gaps that
@@ -13,11 +13,12 @@ import threading
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 from typing import Any, Generator, Optional
 
 logger = logging.getLogger("reinmann.memory.gap_tracker")
-DEFAULT_DB_PATH = Path(__file__).resolve().parents[3] / "data" / "knowledge_catalog.db"
+DEFAULT_DB_PATH = Path(os.environ.get("REINMANN_STATE_DB", str(Path(__file__).resolve().parents[3] / "data" / "knowledge_catalog.db")))
 MIGRATION_PATH = Path(__file__).resolve().parents[3] / "migrations" / "005_open_gaps.sql"
 
 
@@ -103,7 +104,7 @@ class GapTracker:
                 new_attempts = row["attempt_count"] + 1
                 new_status = row["status"]
 
-                # Tuzak 1 Çözümü: 5 veya daha fazla kez denenip çözülememişse ABANDONED yap
+                # Tuzak 1 Ã‡Ã¶zÃ¼mÃ¼: 5 veya daha fazla kez denenip Ã§Ã¶zÃ¼lememiÅŸse ABANDONED yap
                 if new_attempts >= 5 and new_status == "OPEN":
                     new_status = "ABANDONED"
                     logger.warning(
@@ -190,7 +191,7 @@ class GapTracker:
         for i, g in enumerate(gaps, 1):
             prob_excerpt = g.problem_signature[:60] + ("..." if len(g.problem_signature) > 60 else "")
             lemma_excerpt = g.missing_lemma[:80] + ("..." if len(g.missing_lemma) > 80 else "")
-            lines.append(f"  {i}. {prob_excerpt} → missing: {lemma_excerpt} (attempted {g.attempt_count}x)")
+            lines.append(f"  {i}. {prob_excerpt} â†’ missing: {lemma_excerpt} (attempted {g.attempt_count}x)")
         lines.append("Try to formalize or close one of these missing bridge lemmas.")
         return "\n".join(lines)
 

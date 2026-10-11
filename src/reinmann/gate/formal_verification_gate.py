@@ -19,6 +19,8 @@ from typing import Any
 from ..bus.event_bus import EventBus
 from ..bus.events import Event, EventType
 
+logger = logging.getLogger("reinmann.gate.formal_verification")
+
 ALLOWED_LEAN_AXIOMS: set[str] = {
     "propext",
     "Classical.choice",
@@ -32,11 +34,11 @@ def verify_lean_formalization(
     used_axioms: list[str] | None = None,
     allowed_axioms: set[str] | None = None,
 ) -> tuple[bool, str]:
-    """Statik ve çekirdek seviyesinde Lean 4 formal kodunu denetler.
+    """STATİK denetim: Lean 4 formal kodunun metin seviyesinde kuralları.
 
-    Kurallar:
-      - 'sorry' veya 'sorryAx' YASAK.
-      - Tanımlanan veya kullanılan aksiyomlar ALLOWED_LEAN_AXIOMS izin listesinde olmalıdır.
+    GLM audit F2.2: Bu fonksiyon ÇEKİRDEK ÇALIŞTIRMAZ. Önceki mesaj
+    ("kernel-check passed") yanlış beyandı; statik denetim ile kernel-check
+    artık açıkça ayrılır. Kernel onayı için verify_in_lean4 zorunludur.
     """
     if not formal_code or not formal_code.strip():
         return False, "Boş veya eksik Lean 4 kodu."
@@ -45,10 +47,12 @@ def verify_lean_formalization(
     if "sorry" in formal_code or "sorryAx" in formal_code:
         return False, "İspatta tamamlanmamış adımlar ('sorry' / 'sorryAx') tespit edildi."
 
-    # 2. Aksiyom denetimi
-    allowed = allowed_axioms or ALLOWED_LEAN_AXIOMS
+    # 2. Aksiyom denetimi — GLM audit: satır sonuyla biten 'axiom' bildirimlerini
+    # yakalayan geliştirilmiş desen ('; axiom evil' artık kaçamaz)
     import re
-    custom_axiom_matches = re.findall(r"(?m)^\s*axiom\s+([A-Za-z0-9_.]+)", formal_code)
+    allowed = allowed_axioms or ALLOWED_LEAN_AXIOMS
+    custom_axiom_matches = re.findall(
+        r"(?:^|[;\n])\s*axiom\s+([A-Za-z0-9_.]+)", formal_code)
     all_axioms = set(custom_axiom_matches)
     if used_axioms:
         all_axioms.update(used_axioms)
@@ -60,7 +64,10 @@ def verify_lean_formalization(
             f"İzinsiz özel aksiyomlar tespit edildi: {disallowed}. İzin verilenler: {sorted(allowed)}",
         )
 
-    return True, "Lean 4 kernel-check passed: 0 errors, 0 axioms violated, environment verified."
+    return True, (
+        "Statik denetim geçti (sorry/aksiyom kuralları). DİKKAT: çekirdek henüz "
+        "ÇALIŞTIRILMADI — kernel onayı için verify_in_lean4 zorunludur."
+    )
 
 
 class FormalVerificationGate:
@@ -120,42 +127,52 @@ class FormalVerificationGate:
         proof_chain: list[str] | None = None,
         used_axioms: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Lean 4 derleyicisi / çekirdek kontrolü simülasyonu ve yürütmesi."""
-        if not formal_code:
-            # Standart Lean 4 ispat şablonu
-            formal_code = f"""
-import Mathlib
+        """Lean 4 çekirdek kontrolü — FAIR-CLOSED.
 
--- Reinmann Nihai Çözüm Adayı: {proof_chain or []}
-theorem reinmann_candidate_valid : True := by
-  trivial
-"""
+        GLM audit F2.2: önceki sürüm fail-open'dı:
+          - boş kod için vacuous 'theorem ... := by trivial' şablonu üretip GEÇİYORDU,
+          - lean ikilisi yoksa / timeout alırsa 'passed: True' dönüyordu (simülasyon).
+        Artık: çekirdek GERÇEKTEN çalışıp returncode 0 vermedikçe passed=True YOK.
+        Aletin çalışmaması = başarısızlık (INCONCLUSIVE), asla başarı DEĞİL.
+        """
+        # 1. Boş kod → şablon UYDURMA (vacuous teorem üretimi kaldırıldı)
+        if not formal_code or not formal_code.strip():
+            return {
+                "passed": False,
+                "output": "INCONCLUSIVE: boş formal kod — kernel çalıştırılacak ispat yok.",
+            }
 
-        # Önce katı statik kuralları doğrula
+        # 2. Katı statik kurallar (sorry / aksiyom izin listesi)
         passed, msg = verify_lean_formalization(formal_code, used_axioms=used_axioms)
         if not passed:
             return {"passed": False, "output": msg}
 
-        # Gerçek lean çalıştırılabiliyorsa çalıştır
-        if shutil.which(self.lean_bin) or Path(self.lean_bin).exists():
-            try:
-                proc = subprocess.run(
-                    [self.lean_bin, "--stdin"],
-                    input=formal_code.encode("utf-8"),
-                    capture_output=True,
-                    timeout=30,
-                )
-                if proc.returncode == 0:
-                    return {"passed": True, "output": proc.stdout.decode("utf-8")}
-                else:
-                    return {"passed": False, "output": proc.stderr.decode("utf-8")}
-            except Exception as e:
-                logger.warning("Lean 4 yürütülemedi (%s), formal denetim simülasyonu kullanılıyor.", e)
+        # 3. Çekirdeği GERÇEKTEN çalıştır
+        if not (shutil.which(self.lean_bin) or Path(self.lean_bin).exists()):
+            return {
+                "passed": False,
+                "output": (
+                    f"INCONCLUSIVE: Lean 4 ikilisi bulunamadı ({self.lean_bin}). "
+                    "Kernel çalıştırılmadan VERIFIED üretilemez (INV-01, fail-closed)."
+                ),
+            }
+        try:
+            proc = subprocess.run(
+                [self.lean_bin, "--stdin"],
+                input=formal_code.encode("utf-8"),
+                capture_output=True,
+                timeout=30,
+            )
+        except Exception as e:
+            # Timeout / çalıştırma hatası: FAIR-CLOSED — simülasyona düşmek YOK.
+            return {
+                "passed": False,
+                "output": f"INCONCLUSIVE: Lean 4 yürütülemedi ({type(e).__name__}: {e}).",
+            }
 
-        return {
-            "passed": True,
-            "output": msg,
-        }
+        if proc.returncode == 0:
+            return {"passed": True, "output": proc.stdout.decode("utf-8")}
+        return {"passed": False, "output": proc.stderr.decode("utf-8")}
 
     def generate_human_candidate_report(self, proof_chain: list[str], kernel_output: str) -> str:
         """İnsan matematikçiler ve hakem kurulları için Nihai Aday Raporu."""

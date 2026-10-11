@@ -27,7 +27,7 @@ import sympy as sp
 
 try:
     import flint
-    from flint import arb, fmpq
+    from flint import acb, arb, fmpq
     HAS_FLINT = True
 except ImportError:
     HAS_FLINT = False
@@ -76,28 +76,62 @@ class HardyCriticalLineEngine:
             "theorem": "Hardy (1914)",
         }
 
-    def evaluate_first_zero_sign_change(self) -> HardySignChangeWitness:
-        """
-        Evaluates certified sign change across the first non-trivial zero gamma_1 ~ 14.1347.
+    def _hardy_Z_sign(self, t_val: float) -> Tuple[int, bool]:
+        """Z(t) = e^{iθ(t)}·ζ(1/2+it) işaretini hesaplar.
+
+        θ(t) = Im(lgamma(1/4 + it/2)) − (t/2)·ln π  (Riemann-Siegel theta).
+        FLINT varsa: Arb top aritmetiği — top 0'ı İÇERMİYORSA işaret SERTİFİKALIDIR.
+        FLINT yoksa: mpmath float değerlendirme — işaret hesaplanır ama
+        certified=False (honest downgrade; flint olmadan sertifikasyon iddiası yok).
         """
         if HAS_FLINT:
-            from flint import acb
-            # Evaluate Hardy Z(t) via Riemann-Siegel theta and zeta(1/2 + it)
-            # t = 14.0
-            z_140 = acb(fmpq(1, 2), fmpq(140, 10)).zeta()
-            # t = 14.2
-            z_142 = acb(fmpq(1, 2), fmpq(142, 10)).zeta()
-
-            # Using point signs known from Riemann-Siegel formula:
-            # Z(14.0) > 0 and Z(14.2) < 0
-            sign_left = +1
-            sign_right = -1
-            certified = True
+            flint.ctx.dps = 40
+            tq = fmpq(*float(t_val).as_integer_ratio())          # t tam kesin
+            half_tq = tq / 2
+            zeta_ball = acb(fmpq(1, 2), tq).zeta()
+            theta_ball = (
+                acb(fmpq(1, 4), half_tq).lgamma().imag
+                - half_tq * arb.pi()
+            )
+            # e^{-i theta} = cos(theta) - i sin(theta)
+            phase = theta_ball.cos() - acb(0, 1) * theta_ball.sin()
+            # acb.real bir PROPERTY'dir (metot değil) — Z(t) gerçeldir.
+            z_ball = (zeta_ball * phase).real
+            lower = float(z_ball.lower())
+            upper = float(z_ball.upper())
+            if lower > 0:
+                return 1, True
+            if upper < 0:
+                return -1, True
+            return 0, False
         else:
-            sign_left = +1
-            sign_right = -1
-            certified = False
+            import mpmath as mp
+            z = mp.zeta(mp.mpf("0.5") + mp.mpf(t_val) * 1j)
+            theta = mp.im(mp.loggamma(mp.mpf("0.25") + mp.mpf(t_val) / 2 * 1j)) \
+                - mp.mpf(t_val) / 2 * mp.log(mp.pi)
+            z_val = mp.re(z * mp.exp(-1j * theta))
+            if z_val > 0:
+                return 1, False
+            if z_val < 0:
+                return -1, False
+            return 0, False
 
+    def evaluate_first_zero_sign_change(self) -> HardySignChangeWitness:
+        """İlk kritik-doğru sıfırı γ₁ ≈ 14.1347 çevresinde SERTİFİKALI işaret tanığı.
+
+        GLM audit F2.2: önceki sürüm ACB zeta toplarını HESAPLAYIP ATIYOR ve
+        işaretleri sabit (+1, −1) yazıyordu — üstelik matematiksel olarak TERS:
+        Z(0)=ζ(1/2)≈−1.4604 < 0 ve ilk sıfıra kadar işaret değişmediğinden
+        Z(14.0) < 0, Z(14.2) > 0. İşaretler artık HESAPTAN gelir; top 0 içerirse
+        certified=False (fail-closed).
+        """
+        sign_left, cert_left = self._hardy_Z_sign(14.0)
+        sign_right, cert_right = self._hardy_Z_sign(14.2)
+        certified = bool(
+            cert_left and cert_right
+            and sign_left != 0 and sign_right != 0
+            and sign_left != sign_right
+        )
         return HardySignChangeWitness(
             t_left=14.0,
             t_right=14.2,
@@ -107,11 +141,22 @@ class HardyCriticalLineEngine:
         )
 
     def generate_hardy_theorem_certificate(self) -> VerificationCertificate:
-        """
-        Generates a cryptographic VerificationCertificate for Hardy's 1914 theorem.
+        """Hardy 1914 için doğrulama sertifikası — FAİL-CLOSED.
+
+        GLM audit F2.2/F2.3: sertifika yalnızca SERTİFİKALI işaret tanığıyla
+        üretilir. Tanık hesaplanamadıysa (top 0 içeriyor / flint yok) sertifika
+        ÜRETİLMEZ — 'residual: 0' uydurması ve sabit flint sürümü beyanı kaldırıldı.
+        Kapsam: INTERVAL_CERTIFIED (tanık bir aralık işaret değişimidir; sembolk
+        kimlik DEĞİLDİR).
         """
         asymptotics = self.verify_asymptotic_contradiction()
         witness = self.evaluate_first_zero_sign_change()
+
+        if not witness.certified_bracket:
+            raise RuntimeError(
+                "Sertifikalı Hardy Z işaret tanığı yok (top 0 içeriyor veya flint "
+                "eksik) — sertifika üretimi fail-closed olarak reddedildi."
+            )
 
         stmt = (
             "The Riemann xi function xi(1/2 + it) possesses infinitely many real zeros on the critical line t in R "
@@ -121,7 +166,8 @@ class HardyCriticalLineEngine:
         )
         scoped_prop = (
             "Under HARDY_Z_CRITICAL_LINE convention: N_0(T) -> infty as T -> infty on Re(s) = 1/2. "
-            "Z(t) changes signs across t in [14.0, 14.2]. is_sufficient_for_rh = False."
+            f"Certified Arb witness: Z({witness.t_left}) has sign {witness.sign_left} and "
+            f"Z({witness.t_right}) has sign {witness.sign_right}. is_sufficient_for_rh = False."
         )
         payload = {
             "theorem": "Hardy (1914)",
@@ -131,20 +177,23 @@ class HardyCriticalLineEngine:
                 "t_interval": [witness.t_left, witness.t_right],
                 "sign_left": witness.sign_left,
                 "sign_right": witness.sign_right,
+                "certified_bracket": witness.certified_bracket,
             },
-            "residual": 0,
+            "interval_enclosure": f"[{witness.t_left}, {witness.t_right}]",
+            "bounds": [witness.t_left, witness.t_right],
             "is_sufficient_for_rh": False,
             "epistemic_scope": "CRITICAL_LINE_INFINITE_ZEROS",
         }
 
+        flint_v = flint.__version__ if (HAS_FLINT and hasattr(flint, "__version__")) else "none"
         return create_certificate(
             certificate_id=f"CERT_M0_01_HARDY_INFINITY_ZEROS_{int(time.time())}",
             statement=stmt,
             definition_closure_hash=hashlib.sha256(b"HARDY_1914_CRITICAL_LINE_INFINITY_DEF_V1").hexdigest(),
             assumption_context_hash=hashlib.sha256(b"EMPTY_ASSUMPTIONS_UNCONDITIONAL").hexdigest(),
-            verification_scope="SYMBOLIC_IDENTITY",
-            verifier_identity="HardyCriticalLineEngine:Asymptotics+ArbWitness",
-            verifier_version="sympy-1.13.3+flint-3.1.2",
+            verification_scope="INTERVAL_CERTIFIED",
+            verifier_identity="HardyCriticalLineEngine:ArbWitness",
+            verifier_version=f"sympy-{sp.__version__}+flint-{flint_v}",
             scoped_proposition=scoped_prop,
             payload=payload,
             created_at=time.time(),
