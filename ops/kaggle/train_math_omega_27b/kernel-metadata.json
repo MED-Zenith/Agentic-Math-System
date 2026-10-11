@@ -1,0 +1,15 @@
+{
+  "id": "muhafz/reinmann-math-omega-27b-ultra-tpu-trainer",
+  "title": "reinmann-math-omega-27b-ultra-tpu-trainer",
+  "code_file": "train_noop_supersede.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "muhafz/reinmann-math-omega-real-dataset"
+  ],
+  "keywords": []
+}
