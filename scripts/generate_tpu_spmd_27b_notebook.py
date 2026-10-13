@@ -84,55 +84,112 @@ print(f'XLA sanal aygiti: {device}')
 sys.stdout.flush()"""
 
 
-C2 = r"""# === 2. SABITLER + WATCHDOG + CHECKPOINT ===
-BASE_MODEL = 'Qwen/Qwen3.8-27B'
-MAX_LEN = int(os.environ.get('REINMANN_MAX_LEN', '3072'))
-MICRO_BS = int(os.environ.get('REINMANN_MICRO_BS', '2'))
-GRAD_ACC = int(os.environ.get('REINMANN_GRAD_ACC', '8'))
-SFT_EPOCHS = float(os.environ.get('REINMANN_SFT_EPOCHS', '1'))
-LR = float(os.environ.get('REINMANN_LR', '2e-4'))
-GRPO_EPISODES = int(os.environ.get('REINMANN_GRPO_EPISODES', '30'))
-GROUP = 4
+C2 = r"""# === 2. FSDP KONFIGURASYON DOSYASI (tek kaynak: fsdp_config.json) ===
+import torch_xla.core.xla_model as xm
+import torch_xla.distributed.spmd as xs
+import numpy as np
+
+FSDP_CONFIG_JSON = r'''    {
+        "engine":  "xla_spmd_fsdp",
+        "comment":  "8 TPU cipi FULL_SHARD: param/grad/optimizer 8 cipe bolunur (54GB/8=6.75GB/cip); LoRA replike; veri replike",
+        "model":  "Qwen/Qwen3.8-27B",
+        "mesh":  {
+                     "shape":  [
+                                   1,
+                                   8
+                               ],
+                     "axes":  [
+                                  "data",
+                                  "model"
+                              ],
+                     "topology":  "v5e-8"
+                 },
+        "sharding":  {
+                         "base_weights":  "FULL_SHARD",
+                         "embeddings":  "FULL_SHARD",
+                         "lora_params":  "REPLICATE",
+                         "data":  "REPLICATE",
+                         "gradient_checkpointing":  true
+                     },
+        "training":  {
+                         "max_len":  3072,
+                         "micro_bs":  2,
+                         "grad_acc":  8,
+                         "sft_epochs":  1,
+                         "lr":  0.0002,
+                         "optimizer":  "adamw",
+                         "weight_decay":  0.01
+                     },
+        "grpo":  {
+                     "episodes":  30,
+                     "group":  4,
+                     "max_new_tokens":  256,
+                     "temperature":  0.7,
+                     "top_p":  0.95
+                 },
+        "watchdog":  {
+                         "max_hours":  8.2,
+                         "checkpoint_interval_min":  30,
+                         "keep_last_checkpoints":  3
+                     }
+    }'''
+CFG_PATH = Path("/kaggle/working/fsdp_config.json")
+CFG_PATH.write_text(FSDP_CONFIG_JSON, encoding="utf-8")
+cfg = json.loads(CFG_PATH.read_text(encoding="utf-8"))
+print(f"FSDP konfigurasyon dosyasi yazildi+okundu: {CFG_PATH}")
+
+# Mesh (config dosyasindan)
+mesh_shape = tuple(cfg["mesh"]["shape"])
+device_ids = np.arange(xr.global_runtime_device_count())
+mesh = xs.Mesh(device_ids, mesh_shape, tuple(cfg["mesh"]["axes"]))
+print(f"Mesh: {mesh_shape} axes={cfg[chr(34)+chr(34)][0:0] or list(cfg[chr(109)+chr(101)+chr(115)+chr(104)][chr(97)+chr(120)+chr(101)+chr(115)])}")
+device = xm.xla_device()
+
+# Egitim sabitleri (config dosyasindan)
+BASE_MODEL = cfg["model"]
+MAX_LEN = cfg["training"]["max_len"]
+MICRO_BS = cfg["training"]["micro_bs"]
+GRAD_ACC = cfg["training"]["grad_acc"]
+SFT_EPOCHS = cfg["training"]["sft_epochs"]
+LR = cfg["training"]["lr"]
+GRPO_EPISODES = cfg["grpo"]["episodes"]
+GROUP = cfg["grpo"]["group"]
+MAX_HOURS = cfg["watchdog"]["max_hours"]
+CKPT_INTERVAL = cfg["watchdog"]["checkpoint_interval_min"] * 60
+KEEP_LAST = cfg["watchdog"]["keep_last_checkpoints"]
 
 T0 = time.time()
-MAX_HOURS = float(os.environ.get('REINMANN_MAX_HOURS', '8.2'))
 def budget_left(): return MAX_HOURS * 3600 - (time.time() - T0)
 
-CKPT = Path('/kaggle/working/checkpoints')
-CKPT.mkdir(parents=True, exist_ok=True)
-STATE_FILE = CKPT / 'training_state.json'
+STATE_FILE = CKPT / "training_state.json"
 state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {
-    'epoch': 0, 'grpo_done': 0}
-KEEP_LAST = 3  # 20GB kota disiplini
-
-import torch_xla.core.xla_model as xm
+    "epoch": 0, "grpo_done": 0}
 
 def save_ckpt(model, tag):
     out = CKPT / tag
     out.mkdir(parents=True, exist_ok=True)
-    # LoRA paramlari SPMD altinda REPLICATE — .cpu() tam tensoru verir
-    sd = {k: v.cpu() for k, v in model.state_dict().items() if 'lora_' in k}
-    torch.save(sd, str(out / 'adapter.pt'))
+    lora_state = {k: v for k, v in model.state_dict().items() if "lora_" in k}
+    xm.save(lora_state, str(out / "adapter.pt"))
     STATE_FILE.write_text(json.dumps(state))
-    print(f'  CHECKPOINT: {tag} ({len(sd)} tensor)', flush=True)
-    dirs = sorted([d for d in CKPT.glob('step_*')], key=lambda p: p.name)
+    print(f"  CHECKPOINT: {tag} ({len(lora_state)} tensor)", flush=True)
+    dirs = sorted([d for d in CKPT.glob("step_*")], key=lambda p: p.name)
     for old in dirs[:-KEEP_LAST]:
-        for f in old.rglob('*'): f.unlink(missing_ok=True)
+        for f in old.rglob("*"): f.unlink(missing_ok=True)
         old.rmdir()
 
 def latest_ckpt():
-    dirs = sorted([d for d in CKPT.glob('step_*')], key=lambda p: p.name)
+    dirs = sorted([d for d in CKPT.glob("step_*")], key=lambda p: p.name)
     return dirs[-1] if dirs else None
 
 def mem_report(tag):
     try:
         info = xm.get_memory_info(device)
-        print(f'  [MEM {tag}] {info}', flush=True)
+        print(f"  [MEM {tag}] {info}", flush=True)
     except Exception as e:
-        print(f'  [MEM {tag}] bilgi alinamadi: {e}')
+        print(f"  [MEM {tag}] alinamadi: {e}")
 
-print(f'Model: {BASE_MODEL} | max_len={MAX_LEN} | {MICRO_BS}x{GRAD_ACC} | '
-      f'epoch={SFT_EPOCHS} | grpo={GRPO_EPISODES} | watchdog={MAX_HOURS}h')
+print(f"Model: {BASE_MODEL} | max_len={MAX_LEN} | {MICRO_BS}x{GRAD_ACC} | "
+      f"epoch={SFT_EPOCHS} | grpo={GRPO_EPISODES} | watchdog={MAX_HOURS}h")
 sys.stdout.flush()"""
 
 
@@ -263,6 +320,16 @@ else:
     model = get_peft_model(model, lora_config)
 model.print_trainable_parameters()
 
+# FSDP sharding anotasyonlari (fsdp_config.json sharding bolumunden)
+if cfg["sharding"]["embeddings"] == "FULL_SHARD":
+    try:
+        emb = model.get_input_embeddings().weight
+        xs.mark_sharding(emb, mesh, ("model", None))  # vocab boyunca shard
+        print("Embedding FULL_SHARD anotasyonu uygulandi.")
+    except Exception as _e:
+        print(f"Embedding anotasyonu atlandi (auto-partitioner devrede): {_e}")
+
+
 print('Model SPMD sanal aygitina tasinuyor (otomatik shard ~7GB/cip)...')
 t1 = time.time()
 model.to(device)
@@ -338,7 +405,7 @@ for epoch in range(int(state['epoch']), int(SFT_EPOCHS) + int(SFT_EPOCHS % 1 > 0
                       f'{float(out.loss.detach()):.4f} — {el/60:.1f} dk', flush=True)
                 wandb.log({'sft_step': opt_step,
                            'loss': float(out.loss.detach())})
-            if time.time() - last_save >= 1800:
+            if time.time() - last_save >= CKPT_INTERVAL:
                 save_ckpt(model, f'step_{opt_step:06d}')
                 last_save = time.time()
     state['epoch'] = epoch + 1

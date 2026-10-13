@@ -1,0 +1,44 @@
+{
+    "engine":  "xla_spmd_fsdp",
+    "comment":  "8 TPU cipi FULL_SHARD: param/grad/optimizer 8 cipe bolunur (54GB/8=6.75GB/cip); LoRA replike; veri replike",
+    "model":  "Qwen/Qwen3.8-27B",
+    "mesh":  {
+                 "shape":  [
+                               1,
+                               8
+                           ],
+                 "axes":  [
+                              "data",
+                              "model"
+                          ],
+                 "topology":  "v5e-8"
+             },
+    "sharding":  {
+                     "base_weights":  "FULL_SHARD",
+                     "embeddings":  "FULL_SHARD",
+                     "lora_params":  "REPLICATE",
+                     "data":  "REPLICATE",
+                     "gradient_checkpointing":  true
+                 },
+    "training":  {
+                     "max_len":  3072,
+                     "micro_bs":  2,
+                     "grad_acc":  8,
+                     "sft_epochs":  1,
+                     "lr":  0.0002,
+                     "optimizer":  "adamw",
+                     "weight_decay":  0.01
+                 },
+    "grpo":  {
+                 "episodes":  30,
+                 "group":  4,
+                 "max_new_tokens":  256,
+                 "temperature":  0.7,
+                 "top_p":  0.95
+             },
+    "watchdog":  {
+                     "max_hours":  8.2,
+                     "checkpoint_interval_min":  30,
+                     "keep_last_checkpoints":  3
+                 }
+}
