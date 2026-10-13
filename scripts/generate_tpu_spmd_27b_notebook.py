@@ -56,7 +56,11 @@ os.environ['XLA_AUTO_SPMD'] = '1'   # otomatik sharding (eski API uyumlulugu)
 print('=' * 70)
 print('REINMANN 27B — TPU v5e-8 SPMD WORKER')
 print('=' * 70)
-os.system('pip install -q -U transformers peft accelerate datasets sympy mpmath wandb 2>&1 | tail -1')
+# === Kullanıcı rehberi Hücre 1: TPU v5e uyumlu sabit sürümler ===
+# torch~=2.4.0 + torch_xla~=2.4.0: SPMD API'leri (use_spmd, Mesh) bu seride
+# stabil; libtpu-releases find-link TPU wheel eşleşmesini garantiler.
+!pip install -q torch~=2.4.0 torch_xla[tpu]~=2.4.0 -f https://storage.googleapis.com/libtpu-releases/index.html
+!pip install -q -U transformers peft accelerate datasets sympy mpmath wandb
 
 import torch
 import torch_xla
