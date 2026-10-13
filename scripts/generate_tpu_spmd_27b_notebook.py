@@ -60,7 +60,8 @@ print('=' * 70)
 # torch~=2.4.0 + torch_xla~=2.4.0: SPMD API'leri (use_spmd, Mesh) bu seride
 # stabil; libtpu-releases find-link TPU wheel eşleşmesini garantiler.
 !pip install -q torch~=2.4.0 torch_xla[tpu]~=2.4.0 -f https://storage.googleapis.com/libtpu-releases/index.html
-!pip install -q -U transformers peft accelerate datasets sympy mpmath wandb
+!pip install -q transformers peft datasets accelerate trl
+!pip install -q sympy mpmath wandb
 
 import torch
 import torch_xla
