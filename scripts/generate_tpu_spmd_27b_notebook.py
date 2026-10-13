@@ -178,67 +178,70 @@ def format_prompts(items):
 sys.stdout.flush()"""
 
 
-C4B = r"""# === 4b. DISK ALANI ÖN-KONTROLÜ (27B BF16 = ~54GB indirme öncesi ZORUNLU) ===
-# 20GB tuzagi: /kaggle/working CIKTI kotasidir; HF cache varsayilanda
-# /root/.cache (VM sistem diski) gider — orasi dolarsa ayni OSError gelir.
-# Cozum: butun diskleri olc, HF_HOME'u en buyuk bos alana yonlendir
-# (/kaggle/working HARIC — 20GB cikti kotasini sisirmemek icin),
-# yetersizse indirmeden ONCE fail-fast yap.
+C4B = r"""# === 4b. DISK + MODEL INPUT KONTROLÜ ===
+# Model, Kaggle Models input olarak mount edilir (/kaggle/input/...) —
+# diskten 1 MB bile harcamaz. Kontrol: mount var mi + checkpoint alani yeterli mi?
 import shutil as _shutil
-print('Disk alanlari:')
-best_path, best_free = None, 0
-for _p in ['/', '/tmp', '/kaggle/tmp', '/kaggle/working']:
+print('Disk alanları:')
+for _p in ['/', '/tmp', '/kaggle/working']:
     try:
         _t, _u, _f = _shutil.disk_usage(_p)
         print(f'  {_p:<18} toplam {_t/1e9:6.1f} GB | bos {_f/1e9:6.1f} GB')
-        if _f > best_free and not _p.startswith('/kaggle/working'):
-            best_free, best_path = _f, _p
     except Exception as _e:
         print(f'  {_p}: {_e}')
 
-HF_NEED_GB = 60  # 27B BF16 safetensors (~54GB) + dosya basina pay
-if best_free / 1e9 < HF_NEED_GB:
-    raise SystemExit(
-        f'DUR: en buyuk disk alani {best_free/1e9:.0f} GB — 27B BF16 indirme icin '
-        f'~{HF_NEED_GB} GB gerekli. Cozum: daha kucuk model, baska platform '
-        f'(Lightning L40S) veya bos alan acma.')
-os.environ['HF_HOME'] = str(Path(best_path) / 'hf_home')
-print(f'HF_HOME -> {os.environ["HF_HOME"]} (bos {best_free/1e9:.0f} GB) OK')
+work_free = _shutil.disk_usage('/kaggle/working').free / 1e9
+if work_free < 10:
+    raise SystemExit(f'DUR: /kaggle/working bos alan {work_free:.1f} GB — '
+                     'checkpoint icin ~10 GB gerekli.')
+
+# Mount edilmis model input'unu bul (config.json iceren dizin)
+model_dirs = [p.parent for p in INPUT.rglob('config.json')]
+model_dirs = sorted(set(model_dirs), key=lambda p: len(p.parts))
+if model_dirs:
+    MODEL_SOURCE = model_dirs[0]
+    print(f'Mount edilen model bulundu: {MODEL_SOURCE}')
+    print('  (Kaggle Models input — disk kullanimi: 0 MB)')
+else:
+    MODEL_SOURCE = None
+    print('UYARI: /kaggle/input altinda model bulunamadi — HF indirme fallback kullanilacak.')
 sys.stdout.flush()"""
 
 
-C5 = r"""# === 5. TOKENIZER (ozel token YOK, resize YOK — v9 dersi) ===
+C5 = r"""# === 5. TOKENIZER (mount'tan veya HF fallback) ===
 from transformers import AutoTokenizer
-tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, trust_remote_code=True)
+tokenizer = AutoTokenizer.from_pretrained(
+    MODEL_SOURCE or BASE_MODEL, trust_remote_code=True)
 tokenizer.pad_token = tokenizer.eos_token
 print(f'Tokenizer: {len(tokenizer):,} token')
 sys.stdout.flush()"""
 
 
-C6 = r"""# === 6. MODEL BF16 (CPU) → LoRA → SPMD device'a shard'lı taşıma ===
+C6 = r"""# === 6. MODEL BF16 (mount uzerinden) - LoRA - SPMD sharding ===
 from transformers import AutoModelForCausalLM
 from peft import LoraConfig, PeftModel, get_peft_model
 
-print('Model BF16 CPU ye yukleniyor (27B — ~54GB RAM gerektirir)...')
-with open('/proc/meminfo') as f:
+SRC = MODEL_SOURCE or BASE_MODEL
+print(f"Model yukleniyor: {SRC} (BF16)")
+with open("/proc/meminfo") as f:
     meminfo = {k: int(v.split()[0]) for k, v in
-               (ln.split(':', 1) for ln in f if ':' in ln)}
-ram_gb = meminfo.get('MemTotal', 0) / 1e6
-print(f'Host RAM: {ram_gb:.0f} GB')
-assert ram_gb >= 60, f'Host RAM yetersiz ({ram_gb:.0f} GB) — 27B BF16 CPU yuku icin 60GB+ gerekli'
+               (ln.split(":", 1) for ln in f if ":" in ln)}
+ram_gb = meminfo.get("MemTotal", 0) / 1e6
+print(f"Host RAM: {ram_gb:.0f} GB")
+assert ram_gb >= 60, f"Host RAM yetersiz ({ram_gb:.0f} GB) - 27B BF16 CPU yuku icin 60GB+ gerekli"
 
 t0 = time.time()
 try:
     model = AutoModelForCausalLM.from_pretrained(
-        BASE_MODEL, torch_dtype=torch.bfloat16, trust_remote_code=True,
+        SRC, torch_dtype=torch.bfloat16, trust_remote_code=True,
         low_cpu_mem_usage=True)
 except Exception as exc:
-    print(f'CausalLM basarisiz ({exc}) — multimodal yolu:')
+    print(f"CausalLM basarisiz ({exc}) - multimodal yolu:")
     from transformers import AutoModelForImageTextToText
     model = AutoModelForImageTextToText.from_pretrained(
-        BASE_MODEL, torch_dtype=torch.bfloat16, trust_remote_code=True,
+        SRC, torch_dtype=torch.bfloat16, trust_remote_code=True,
         low_cpu_mem_usage=True)
-print(f'CPU yukleme: {time.time()-t0:.0f} sn')
+print(f"CPU yukleme: {time.time()-t0:.0f} sn")
 
 model.config.use_cache = False
 lora_config = LoraConfig(
