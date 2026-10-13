@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+FSDP_CFG_TEXT = (ROOT / "ops" / "kaggle" / "train_math_omega_27b" / "fsdp_config.json").read_text(encoding="utf-8")
 OUT = ROOT / "ops" / "kaggle" / "train_math_omega_27b" / "train_tpu_spmd_27b.ipynb"
 
 
@@ -89,50 +90,7 @@ import torch_xla.core.xla_model as xm
 import torch_xla.distributed.spmd as xs
 import numpy as np
 
-FSDP_CONFIG_JSON = r'''    {
-        "engine":  "xla_spmd_fsdp",
-        "comment":  "8 TPU cipi FULL_SHARD: param/grad/optimizer 8 cipe bolunur (54GB/8=6.75GB/cip); LoRA replike; veri replike",
-        "model":  "Qwen/Qwen3.8-27B",
-        "mesh":  {
-                     "shape":  [
-                                   1,
-                                   8
-                               ],
-                     "axes":  [
-                                  "data",
-                                  "model"
-                              ],
-                     "topology":  "v5e-8"
-                 },
-        "sharding":  {
-                         "base_weights":  "FULL_SHARD",
-                         "embeddings":  "FULL_SHARD",
-                         "lora_params":  "REPLICATE",
-                         "data":  "REPLICATE",
-                         "gradient_checkpointing":  true
-                     },
-        "training":  {
-                         "max_len":  3072,
-                         "micro_bs":  2,
-                         "grad_acc":  8,
-                         "sft_epochs":  1,
-                         "lr":  0.0002,
-                         "optimizer":  "adamw",
-                         "weight_decay":  0.01
-                     },
-        "grpo":  {
-                     "episodes":  30,
-                     "group":  4,
-                     "max_new_tokens":  256,
-                     "temperature":  0.7,
-                     "top_p":  0.95
-                 },
-        "watchdog":  {
-                         "max_hours":  8.2,
-                         "checkpoint_interval_min":  30,
-                         "keep_last_checkpoints":  3
-                     }
-    }'''
+FSDP_CONFIG_JSON = r'''<FSDP_CONFIG>'''
 CFG_PATH = Path("/kaggle/working/fsdp_config.json")
 CFG_PATH.write_text(FSDP_CONFIG_JSON, encoding="utf-8")
 cfg = json.loads(CFG_PATH.read_text(encoding="utf-8"))
@@ -357,13 +315,15 @@ class SftSet(torch.utils.data.Dataset):
         return {'input_ids': ids, 'labels': ids}
 
 def collate(batch):
-    mx = max(len(b['input_ids']) for b in batch)
+    # SABIT pad (fsdp_config.json rehberi): XLA her yeni sekli yeniden derler;
+    # sabit MAX_LEN sekli = tek derleme (dinamik pad'de derleme patlamasi olur)
+    mx = MAX_LEN
     pad = tokenizer.pad_token_id
     inp, lab, msk = [], [], []
     for b in batch:
-        n = len(b['input_ids'])
-        inp.append(b['input_ids'] + [pad] * (mx - n))
-        lab.append(b['input_ids'] + [-100] * (mx - n))
+        n = min(len(b['input_ids']), mx)
+        inp.append(b['input_ids'][:mx] + [pad] * (mx - n))
+        lab.append(b['input_ids'][:mx] + [-100] * (mx - n))
         msk.append([1] * n + [0] * (mx - n))
     return (torch.tensor(inp), torch.tensor(lab), torch.tensor(msk))
 
@@ -478,6 +438,17 @@ for ep in range(start_ep, GRPO_EPISODES + 1):
         print(f'GRPO {ep}/{GRPO_EPISODES} — ort. odul {gmean:.2f}', flush=True)
 print(f'GRPO bitti: {state["grpo_done"]} episode toplam.')
 sys.stdout.flush()"""
+
+
+# Uretim zamani config gomme (tek kaynak: fsdp_config.json)
+# accelerate_translation_log repo-side denetim izidir — runtime notebook'una gomulmez (hucre siskinligi onlenir)
+import json as _json
+_cfg_runtime = _json.loads(FSDP_CFG_TEXT)
+_cfg_runtime.pop("accelerate_translation_log", None)
+_cfg_runtime.pop("comment", None)
+_cfg_text = _json.dumps(_cfg_runtime, indent=2, ensure_ascii=False)
+C2 = C2.replace("<FSDP_CONFIG>",
+                "\n".join("    " + ln for ln in _cfg_text.splitlines()))
 
 
 C9 = r"""# === 9. FİNAL + ÖZET ===
