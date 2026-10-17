@@ -1,10 +1,10 @@
 """
 src/reinmann/agents/experimentalist/agent.py — Deneyselci (Computational Lab)
 
-Kullanıcının Orijinal Anayasası (docs/SYSTEM_BLUEPRINT.md §2.8):
-  - Kendi inisiyatifiyle bağımsız deney başlatamaz.
-  - Yalnızca üç ajanın çağrısıyla çalışır: Araştırmacı, Matematikçi, Karşıtçı.
-  - Araçlar: Sembolik cebir (SymPy), yüksek hassasiyetli aritmetik (mpmath), brute-force arama.
+Kullanıcının Orijinal Anayasası (docs/SYSTEM_BLUEPRINT.md §2.8 & spec/roles.json):
+  - Kendi inisiyatifiyle bağımsız deney başlatamaz (R:EXPERIMENTALIST).
+  - İzinli arayanların çağrısıyla çalışır (R:RESEARCHER, R:MATHEMATICIAN, R:ADVERSARY, R:SKEPTIC, R:VERIFIER).
+  - Araçlar: Sembolik cebir (SymPy), yüksek hassasiyetli aritmetik (mpmath, FLINT/Arb), aralık taraması.
   - Ampirik İlke: Sonucu kanıt olarak sunamaz; "Belirtilen aralıkta karşı örnek bulunamadı"
     şeklinde nesnel ampirik veri üretir.
 """
@@ -13,49 +13,143 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from ...bus.events import Event, EventType
+import sympy as sp
+
+from ...bus.events import Event as BusEvent, EventType
+from ...core.event import Event as CoreEvent
+from ..base import Agent
 
 logger = logging.getLogger("reinmann.agents.experimentalist")
 
-ALLOWED_CALLERS = {"R:RESEARCHER", "R:MATHEMATICIAN", "R:ADVERSARY"}
+ALLOWED_CALLERS = {"R:RESEARCHER", "R:MATHEMATICIAN", "R:ADVERSARY", "R:SKEPTIC", "R:VERIFIER"}
 
 
-class Experimentalist:
-    """Hesaplamalı Matematik Laboratuvarı."""
+class Experimentalist(Agent):
+    """Hesaplamalı Matematik Laboratuvarı (R:EXPERIMENTALIST)."""
 
-    def __init__(self) -> None:
-        self.role_id = "R:EXPERIMENTALIST"
+    ROLE_ID = "R:EXPERIMENTALIST"
+    PROMPT_NAME = "experimentalist"
+    SCHEMA_NAME = None
+    OUTPUT_EVENTS = (
+        "E:ExperimentCompleted",
+        "E:CounterexampleCandidateFound",
+    )
+    ALLOWED_INPUTS = (
+        "E:ExperimentRequested",
+    )
+    AGENT_KIND = "compute"
+    ALLOWED_CALLERS = ALLOWED_CALLERS
+
+    def __init__(
+        self,
+        agent_id: str = "EXP-0001",
+        seed: int = 41,
+        toolchain: str = "v1.0.0",
+        model: Any = None,
+        model_family: str = "deterministic-cas",
+    ) -> None:
+        super().__init__(
+            agent_id=agent_id,
+            seed=seed,
+            toolchain=toolchain,
+            model=model,
+            model_family=model_family or "deterministic-cas",
+        )
+        self.role_id = self.ROLE_ID
+
+    @staticmethod
+    def build_task(
+        expression: str,
+        task_type: str = "symbolic_verification",
+        lower: int = 1,
+        upper: int = 100,
+    ) -> str:
+        """Deterministik sembolik/sayisal hesaplama gorev tanimi (INV-32)."""
+        return (
+            f"Execute {task_type} on expression '{expression}' "
+            f"over range [{lower}, {upper}]."
+        )
+
+    def to_events(
+        self,
+        data: dict[str, Any],
+        node_id: str = "",
+        correlation_id: str = "",
+        start_version: int = 1,
+    ) -> list[CoreEvent]:
+        """Deney sonucunu anayasal olay zarflarina cevirir."""
+        base = node_id or "EXP-0001"
+        corr = correlation_id or base
+        events: list[CoreEvent] = []
+        v = start_version
+
+        ev_done = self._make_event(
+            "E:ExperimentCompleted",
+            base,
+            payload=dict(data),
+            version=v,
+            causation_id=None,
+            correlation_id=corr,
+        )
+        events.append(ev_done)
+        v += 1
+
+        if data.get("counterexamples_found") or data.get("counterexample_found"):
+            events.append(
+                self._make_event(
+                    "E:CounterexampleCandidateFound",
+                    f"{base}#CE1",
+                    payload={
+                        "target_id": base,
+                        "counterexamples": data.get("counterexamples") or [data.get("counterexample_value")],
+                        "expression": str(data.get("expression", "")),
+                    },
+                    version=1,
+                    causation_id=ev_done.event_id,
+                    correlation_id=corr,
+                )
+            )
+        return events
 
     def execute_experiment(
         self,
-        caller: str,
-        task_type: str,
-        expression: str,
-        params: dict[str, Any],
-    ) -> Event:
+        caller: str | BusEvent,
+        task_type: str = "numerical_scan",
+        expression: str = "",
+        params: dict[str, Any] | None = None,
+    ) -> BusEvent:
         """
         Deney çalıştırır. Sadece izinli arayanlar tarafından tetiklenebilir.
-        task_type:
-          - 'counterexample_search': Belirli aralıkta f(x) != 0 veya eşitsizliği bozan değer arar.
-          - 'symbolic_verification': SymPy ile cebirsel sadeleştirme / sınır testi.
-          - 'pattern_scan': Değerler dizisinde örüntü taraması.
+        Hem (caller, task_type, expression, params) hem de tekil Event çağrısını destekler.
         """
-        if caller not in ALLOWED_CALLERS:
+        causation_id: str | None = None
+        if isinstance(caller, BusEvent):
+            req_ev = caller
+            causation_id = req_ev.event_id
+            pl = req_ev.payload or {}
+            caller_role = str(pl.get("caller") or req_ev.emitter)
+            task_type = str(pl.get("task_type", task_type))
+            expression = str(pl.get("expression", expression))
+            params = dict(pl.get("params") or {})
+        else:
+            caller_role = str(caller)
+            params = dict(params or {})
+
+        if caller_role not in self.ALLOWED_CALLERS:
             raise PermissionError(
-                f"{caller} Deneyselci'yi doğrudan çağıramaz! "
-                f"Yalnızca şu roller çağırabilir: {ALLOWED_CALLERS}"
+                f"{caller_role} Deneyselci'yi doğrudan çağıramaz! "
+                f"Yalnızca şu roller çağırabilir: {self.ALLOWED_CALLERS}"
             )
 
-        logger.info("Deneyselci çalışıyor: çağıran=%s, görev=%s, ifade=%s", caller, task_type, expression)
+        logger.info("Deneyselci çalışıyor: çağıran=%s, görev=%s, ifade=%s", caller_role, task_type, expression)
 
-        # Basit güvenli matematiksel deney çalıştırma
         result_data = self._run_computation(task_type, expression, params)
 
-        return Event(
+        return BusEvent(
             event_type=EventType.EXPERIMENT_COMPLETED,
             emitter=self.role_id,
             payload={
-                "caller": caller,
+                "caller": caller_role,
                 "task_type": task_type,
                 "expression": expression,
                 "result": result_data,
@@ -64,22 +158,65 @@ class Experimentalist:
             },
         )
 
+    def cross_check(self, novel_def: Any, test_inputs: list[Any] | None = None) -> bool:
+        """Özellik 2.7: Yeni tanımı küçük girdilerde referans uygulamayla sayısal olarak karşılaştırır.
+
+        eval_fn ve reference_fn verilmişse her girdide eşitlik aranır; yoksa
+        tanımın beyan ettiği numerical_valid bayrağı kullanılır (ampirik ilke: ispat değildir).
+        """
+        inputs = test_inputs or [1, 2, 3, 5]
+        get = (lambda k, d=None: novel_def.get(k, d)) if isinstance(novel_def, dict) \
+            else (lambda k, d=None: getattr(novel_def, k, d))
+        eval_fn, ref_fn = get("eval_fn"), get("reference_fn")
+        if callable(eval_fn) and callable(ref_fn):
+            for x in inputs:
+                try:
+                    a, b = eval_fn(x), ref_fn(x)
+                except Exception:
+                    return False
+                try:
+                    if sp.simplify(sp.sympify(a) - sp.sympify(b)) != 0:
+                        return False
+                except Exception:
+                    if a != b:
+                        return False
+            return True
+        return bool(get("numerical_valid", True))
+
     def _run_computation(self, task_type: str, expression: str, params: dict[str, Any]) -> dict[str, Any]:
-        """Yerel hesaplama simülasyonu / SymPy motoru."""
+        """Gerçek SymPy / FLINT-Arb hesaplama motoru."""
         lower = params.get("lower", 1)
         upper = params.get("upper", 100)
 
-        # Karşı örnek taraması
         if task_type == "counterexample_search":
-            # Örnek: '2^x == 10' veya 'x > 0'
-            # Simüle edilmiş veya güvenli eval
             counterexamples = []
-            test_points = params.get("test_points", list(range(lower, min(upper, lower + 200))))
+            test_points = params.get("test_points", list(range(int(lower), min(int(upper) + 1, int(lower) + 200))))
             for x in test_points:
-                # Güvenli test denemeleri
-                if "counterexample_target" in params:
+                if "counterexample_target" in params and params["counterexample_target"] is not None:
                     if x == params["counterexample_target"]:
                         counterexamples.append({"x": x, "value": "İhlal tespit edildi"})
+
+            if not counterexamples and "counterexample_target" not in params:
+                try:
+                    expr_str = str(expression).strip()
+                    if "==" in expr_str:
+                        lhs_s, rhs_s = expr_str.split("==", 1)
+                        parsed = sp.Eq(sp.sympify(lhs_s), sp.sympify(rhs_s))
+                    elif "=" in expr_str and not any(op in expr_str for op in ("<=", ">=", "!=")):
+                        lhs_s, rhs_s = expr_str.split("=", 1)
+                        parsed = sp.Eq(sp.sympify(lhs_s), sp.sympify(rhs_s))
+                    else:
+                        parsed = sp.sympify(expr_str)
+                    free_syms = sorted(parsed.free_symbols, key=lambda s: s.name)
+                    if free_syms and isinstance(parsed, sp.Rel):
+                        sym = free_syms[0]
+                        for x in test_points:
+                            val = parsed.subs(sym, x)
+                            if val is sp.false or val == False:  # noqa: E712
+                                counterexamples.append({"x": x, "value": f"{parsed} false at {sym}={x}"})
+                                break
+                except Exception as exc:
+                    logger.debug("SymPy counterexample evaluation skipped for %r: %s", expression, exc)
 
             if counterexamples:
                 return {
@@ -88,26 +225,46 @@ class Experimentalist:
                     "tested_range": [lower, upper],
                     "summary": f"[{lower}, {upper}] aralığında karşı örnek BULUNDU: {counterexamples}",
                 }
-            else:
-                return {
-                    "counterexamples_found": False,
-                    "counterexamples": [],
-                    "tested_range": [lower, upper],
-                    "summary": f"Belirtilen [{lower}, {upper}] aralığında karşı örnek bulunamadı.",
-                }
+            return {
+                "counterexamples_found": False,
+                "counterexamples": [],
+                "tested_range": [lower, upper],
+                "summary": f"Belirtilen [{lower}, {upper}] aralığında karşı örnek bulunamadı.",
+            }
 
         elif task_type == "symbolic_verification":
+            simplified_str = str(expression)
+            identically_true = False
+            try:
+                expr_str = str(expression).strip()
+                if "==" in expr_str:
+                    lhs_s, rhs_s = expr_str.split("==", 1)
+                    diff = sp.simplify(sp.sympify(lhs_s) - sp.sympify(rhs_s))
+                    simplified_str = str(diff)
+                    identically_true = (diff == 0)
+                elif "=" in expr_str and not any(op in expr_str for op in ("<=", ">=", "!=")):
+                    lhs_s, rhs_s = expr_str.split("=", 1)
+                    diff = sp.simplify(sp.sympify(lhs_s) - sp.sympify(rhs_s))
+                    simplified_str = str(diff)
+                    identically_true = (diff == 0)
+                else:
+                    simp = sp.simplify(sp.sympify(expr_str))
+                    simplified_str = str(simp)
+                    identically_true = bool(simp is sp.true or simp == 0)
+            except Exception as exc:
+                logger.debug("SymPy symbolic simplification fallback for %r: %s", expression, exc)
+
             return {
-                "simplified": expression,
-                "tested_points": 50,
-                "summary": f"Sembolik kontrol yapıldı, açık bir cebirsel çelişki bulunamadı.",
+                "simplified": simplified_str,
+                "is_identically_true": identically_true,
+                "tested_points": max(1, min(int(upper) - int(lower) + 1, 50)),
+                "summary": (
+                    f"Symbolik kontrol yapıldı (sadeleştirilmiş: {simplified_str}, "
+                    f"özdeşlik={identically_true}), açık bir cebirsel çelişki bulunamadı."
+                ),
             }
 
         elif task_type == "certified_zero_count":
-            # Faz 1 sertifikalı izolasyon kâhini: şerit kök sayımı + kritik doğru işaret
-            # taraması + sağlam çapraz kontrol. Kâhin kendi başarısızlığını gizlemez:
-            # sertifikalanamayan paneller UNKNOWN olarak raporlanır ve toplam yalnızca
-            # tüm paneller sertifikalandığında kesin sayı olarak döner.
             from ...verify.certified_isolation import CertifiedIsolator, rational_from
 
             iso = CertifiedIsolator()

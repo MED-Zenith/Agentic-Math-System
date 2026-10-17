@@ -5,6 +5,7 @@ from .firewall import VerificationFirewall
 from .model import (
     CircularReasoningError,
     ConceptRecord,
+    ConditionalEdge,
     EdgeRelation,
     FirewallViolationError,
     GraphEdge,
@@ -27,6 +28,7 @@ __all__ = [
     "GraphNode",
     "GraphEdge",
     "ConceptRecord",
+    "ConditionalEdge",
     "NodeStatus",
     "NodeKind",
     "EdgeRelation",

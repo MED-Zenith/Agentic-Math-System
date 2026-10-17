@@ -145,9 +145,34 @@ TABLES: dict[str, str] = {
             CHECK(NOT (attempt_status = 'REFUTED' AND (refutation_kind IS NULL OR oracle_artifact_hash IS NULL))),
             CHECK(NOT (attempt_status IN ('INCONCLUSIVE', 'REVIEW_REJECTED', 'UNVERIFIED_SURVIVED_REVIEW') AND verification_scope != 'NONE'))
         )""",
+    "memory_entries": """
+        CREATE TABLE IF NOT EXISTS memory_entries (
+            id TEXT PRIMARY KEY,
+            layer TEXT NOT NULL CHECK(layer IN ('MEM-POS','MEM-NEG','MEM-OPEN','MEM-NUM','MEM-COST')),
+            canonical_hash TEXT NOT NULL,
+            content_json TEXT NOT NULL,
+            epistemic_status TEXT NOT NULL,
+            model_family TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            superseded_by TEXT REFERENCES memory_entries(id),
+            status TEXT DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','SUPERSEDED','INVALIDATED'))
+        )""",
+    "open_threads": """
+        CREATE TABLE IF NOT EXISTS open_threads (
+            id TEXT PRIMARY KEY,
+            problem_statement TEXT NOT NULL,
+            maturity TEXT DEFAULT 'PROPOSED' CHECK(maturity IN
+                ('PROPOSED','UNDER_TEST','PARTIALLY_VERIFIED','REFUTED','PROMOTED')),
+            claimed_by TEXT,
+            claimed_at TIMESTAMP,
+            effort_tokens_spent INTEGER DEFAULT 0,
+            depends_on TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )""",
 }
 
-TABLE_ORDER = ["citations", "conventions", "claims", "claim_citations", "lean_proofs", "oracle_artifacts", "attempts"]
+TABLE_ORDER = ["citations", "conventions", "claims", "claim_citations", "lean_proofs", "oracle_artifacts", "attempts", "memory_entries", "open_threads"]
+
 
 
 def _abort(msg: str) -> str:
@@ -295,6 +320,12 @@ def apply_core_schema(conn: sqlite3.Connection) -> None:
     """Create tables (IF NOT EXISTS) and (re)create all triggers. Safe on empty or v12 databases."""
     for name in TABLE_ORDER:
         conn.execute(TABLES[name])
+    conn.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_canonical
+            ON memory_entries(canonical_hash, layer)
+            WHERE status='ACTIVE';
+    """)
     for name, ddl in TRIGGERS.items():
         conn.execute(f"DROP TRIGGER IF EXISTS {name};")
         conn.execute(ddl)
+

@@ -49,11 +49,14 @@ from ..verify.certificate import (
 
 logger = logging.getLogger("reinmann.graph.firewall")
 
-# Lean 4 Standart Temel Aksiyom İzin Listesi (GPT-6 Astra R19 şartı)
+# Lean 4 Standart Temel Aksiyom İzin Listesi (GPT-6 Astra R19 & Şartname v2.0 §2.5 INV-05)
 ALLOWED_LEAN_AXIOMS = {
     "propext",
     "Classical.choice",
     "Quot.sound",
+    "quot.sound",
+    "Classical.decEq",
+    "Classical.dec",
     "funext",
 }
 
@@ -539,9 +542,14 @@ class VerificationFirewall:
 
         # 2. Lean 4 Doğrulaması Denetimi
         if lean_code:
-            # sorry / sorryAx denetimi
-            if "sorry" in lean_code or "sorryAx" in lean_code:
-                raise PermissionError("Lean kodunda tamamlanmamış kanıt adımı ('sorry' / 'sorryAx') tespit edildi!")
+            # sorry / sorryAx ve SorryPolicy (Özellik 2.4) denetimi
+            from ..verify.novel_math import SorryPolicy
+            sorry_res = SorryPolicy().check_promotion(lean_code)
+            if not sorry_res.allowed or "sorry" in lean_code or "sorryAx" in lean_code:
+                raise PermissionError(
+                    f"Lean kodunda tamamlanmamış kanıt adımı veya yasaklı yapı tespit edildi: "
+                    f"{sorry_res.reason or 'sorry / sorryAx'}!"
+                )
 
             # Aksiyom İzin Listesi Denetimi
             if used_axioms:

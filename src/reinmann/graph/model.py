@@ -33,6 +33,8 @@ class NodeStatus(str, Enum):
     KNOWN_CONDITIONAL_ON_RH = "KNOWN_CONDITIONAL_ON_RH"
     KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS = "KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS"
     KNOWN_CONDITIONAL_ON_ZERO_DENSITY = "KNOWN_CONDITIONAL_ON_ZERO_DENSITY"
+    KERNEL_CHECKED = "S:KERNEL_CHECKED"
+    KERNEL_CHECKED_CONDITIONAL = "S:KERNEL_CHECKED_CONDITIONAL"
 
 
 class NodeKind(str, Enum):
@@ -256,3 +258,30 @@ class GraphEdge:
             "created_at": self.created_at,
             "properties": self.properties,
         }
+
+
+VALID_AXIOM_STATUSES: frozenset[str] = frozenset({"ASSUMED", "UNPROVEN", "EXTERNAL"})
+
+
+@dataclass
+class ConditionalEdge:
+    """Özellik 2.6: S:KERNEL_CHECKED_CONDITIONAL düğümlerin bağımlı olduğu kanıtlanmamış/dış aksiyom kenarı."""
+
+    source_node: str
+    depends_on_axiom: str       # Örn: "Turán_inequality_for_shift_n"
+    axiom_status: str = "ASSUMED"  # ASSUMED | UNPROVEN | EXTERNAL
+
+    def __post_init__(self) -> None:
+        if self.axiom_status not in VALID_AXIOM_STATUSES:
+            raise ValueError(
+                f"Geçersiz axiom_status: {self.axiom_status!r}. "
+                f"İzin verilenler: {sorted(VALID_AXIOM_STATUSES)}"
+            )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "source_node": self.source_node,
+            "depends_on_axiom": self.depends_on_axiom,
+            "axiom_status": self.axiom_status,
+        }
+

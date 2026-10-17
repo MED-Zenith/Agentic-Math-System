@@ -23,6 +23,7 @@ from reinmann.llm.schemas.math_probe_v1 import MathProbe
 from reinmann.memory.discovery_journal import DiscoveryJournal, JournalEntry
 from reinmann.memory.episode_store import EpisodeRecord, EpisodeState, EpisodeStore
 from reinmann.memory.gap_tracker import GapRecord, GapTracker
+from reinmann.memory.institutional_memory import PreProposalGate, PreProposalGateError
 from reinmann.orchestrator.turn_budget import TurnBudgetManager
 from reinmann.telemetry.metrics import TelemetryCollector
 from reinmann.tools.tool_executor import ToolExecutionResult, ToolExecutor
@@ -165,6 +166,7 @@ class AgentLoop:
         tool_executor: Optional[ToolExecutor] = None,
         telemetry: Optional[TelemetryCollector] = None,
         gap_tracker: Optional[GapTracker] = None,
+        pre_proposal_gate: Optional[PreProposalGate] = None,
         max_retries_per_claim: int = 3,
     ) -> None:
         self.proof_graph = ResearchGraph()
@@ -176,6 +178,11 @@ class AgentLoop:
         self.tool_executor = tool_executor or ToolExecutor()
         self.telemetry = telemetry or TelemetryCollector()
         self.gap_tracker = gap_tracker or GapTracker()
+        self.pre_proposal_gate: Optional[PreProposalGate] = (
+            pre_proposal_gate
+            if pre_proposal_gate is not None
+            else PreProposalGate(db_path=self.episode_store.db_path)
+        )
         self.max_retries = max_retries_per_claim
 
     def run_episode(
@@ -188,6 +195,11 @@ class AgentLoop:
         max_tokens: int = 50000,
     ) -> AgentLoopResult:
         """Executes the full state machine for a target hypothesis."""
+        if self.pre_proposal_gate is None:
+            raise PreProposalGateError(
+                "INV-01: Öneri-öncesi bellek kapısı (PreProposalGate) olmadan öneri üretilemez."
+            )
+
         self.budget_manager.max_turns = max_turns
         self.budget_manager.max_tokens_per_episode = max_tokens
 
@@ -231,6 +243,29 @@ class AgentLoop:
             current_state = EpisodeState.PLANNING
             self.episode_store.update_state(episode_id, current_state)
 
+            # 1b. Pre-Proposal Mandatory Memory Gate Check (Özellik 1.4 / INV-01)
+            gate_result = self.pre_proposal_gate.check(target_hypothesis)
+            if gate_result.action != "PROCEED":
+                duration_ms = (time.time() - turn_start) * 1000.0
+                gate_msg = f"PRE_PROPOSAL_GATE_{gate_result.action}: {gate_result.reason}"
+                if gate_result.hint:
+                    gate_msg += f" ({gate_result.hint})"
+                obstacles.append(gate_msg)
+                turn_history.append(
+                    TurnOutcome(
+                        turn_index=turn_idx,
+                        state=EpisodeState.COMPLETED if gate_result.action == "SKIP" else EpisodeState.FAILED,
+                        success=(gate_result.action == "SKIP"),
+                        status=f"GATE_{gate_result.action}_{gate_result.reason}",
+                        rejection_reason=None if gate_result.action == "SKIP" else gate_msg,
+                        tokens_consumed=0,
+                        duration_ms=duration_ms,
+                    )
+                )
+                current_state = EpisodeState.COMPLETED if gate_result.action == "SKIP" else EpisodeState.FAILED
+                self.episode_store.update_state(episode_id, current_state, outcome=gate_msg)
+                break
+
             journal_context = self.journal.format_for_prompt(query=target_hypothesis, limit=4)
             gap_context = self.gap_tracker.format_for_prompt(limit=3) if self.gap_tracker else ""
             prompt_context = {
@@ -255,6 +290,9 @@ class AgentLoop:
 
             raw_output = llm_generator(base_prompt, prompt_context)
             est_tokens = token_estimator(base_prompt, raw_output) if token_estimator else (len(base_prompt) + len(raw_output)) // 4
+            turn_tokens_ok, turn_tokens_reason = self.budget_manager.validate_turn_tokens(est_tokens)
+            if not turn_tokens_ok:
+                logger.warning("Episode %s turn %d token overflow: %s", episode_id, turn_idx, turn_tokens_reason)
 
             # Step 2a: Validate Structured Output
             is_valid, parsed_probe, schema_err = validate_output(raw_output, "math_probe_v1")
@@ -593,11 +631,19 @@ class AgentLoop:
                 last_rejection_reason = ""
                 if self.gap_tracker:
                     try:
+                        for obs in obstacles:
+                            self.gap_tracker.mark_resolved(
+                                problem_signature=target_hypothesis,
+                                missing_lemma=obs,
+                            )
                         for cid in turn_promoted:
                             self.gap_tracker.mark_resolved(
                                 problem_signature=target_hypothesis,
                                 missing_lemma=cid,
                             )
+                        self.gap_tracker.mark_resolved(
+                            problem_signature=target_hypothesis,
+                        )
                     except Exception as gap_err:
                         logger.warning("Failed to resolve gap in tracker: %s", gap_err)
 
