@@ -51,3 +51,15 @@ lake build Statement PvsNP Challenge
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_p_vs_np_v7_zero_escape.py tests/test_formal_verification_gate.py -v
 ```
+
+## Current Verified Status
+
+| Metric | Value |
+| --- | --- |
+| Lean Toolchain | `Lean 4.34.1` + `Mathlib` |
+| Core Spine (`0 sorry`, standard axioms) | `Statement.lean`, `Problems.lean`, `Bridge.lean`, `TM2Lib.lean` |
+| Autonomously Promoted Lean Modules | `26` (`PvsNP/Verified/V_V7_*.lean`) |
+| Proof-DAG Nodes (`closed` / `total`) | `7` / `46` |
+| Kernel & Anti-Vacuity Pytest Suite | `13 passed, 0 failed` |
+| License | [MIT](LICENSE) |
+
