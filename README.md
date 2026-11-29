@@ -1,6 +1,6 @@
-# REINMANN — Zero-Escape Lean 4.34 Proof-DAG Engine for Formal Complexity Theory
+# AMS (Agentic Math System) — Zero-Escape Lean 4.34 Proof-DAG Engine
 
-REINMANN is an autonomous, kernel-verified **Lean 4.34.1 + Mathlib** Proof-DAG research engine designed for formalizing computational complexity theory (`P`, `NP`, `P/poly`, `SAT ∈ NP`, `P ⊆ P/poly`, Shannon counting bounds, Cook–Levin reductions, and circuit lower bounds) with strict anti-reward-hacking guarantees.
+**AMS (Agentic Math System)** is an autonomous, kernel-verified **Lean 4.34.1 + Mathlib** Proof-DAG research engine designed for formalizing computational complexity theory (`P`, `NP`, `P/poly`, `SAT ∈ NP`, `P ⊆ P/poly`, Shannon counting bounds, Cook–Levin reductions, and circuit lower bounds) with strict anti-reward-hacking guarantees.
 
 ## Key Guarantees (Zero-Escape Architecture)
 
