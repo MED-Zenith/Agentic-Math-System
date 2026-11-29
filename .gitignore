@@ -47,3 +47,43 @@ credentials/
 
 # Lightning checkpoint Kaggle staging (icerik Kaggle'da yasayan dataset)
 # temp/ klasoru yerel calisma alanidir
+temp/
+tmp_*/
+temp_*/
+_legacy_*/
+Bonsai-demo/
+Reinmann güncel bilgiler/
+
+# Yedekler, karantina dosyalari ve buyuk egitim veri setleri
+*_backup*
+*.contam_removed.jsonl
+*.tar.gz
+data/*.jsonl
+data/*.parquet
+data/*.npy
+data/*.sqlite
+data/open_gaps.db
+data/reinmann.db
+data/tpu_*/
+ops/kaggle/**/output_*/
+ops/kaggle/**/tpu_output/
+reports/tpu_training_output/
+
+# Lean 4 build caches & runtime research logs
+**/.lake/
+reports/
+!reports/.gitkeep
+
+# Large model weights, checkpoints & training datasets (keep <100MB GitHub limit)
+**/*.safetensors
+**/*.pt
+**/*.pth
+**/*.parquet
+**/*.npy
+ops/kaggle/result/
+ops/kaggle/dataset_math_omega/
+models/reinmann-qwen35-slm/
+data/*.db
+
+
+

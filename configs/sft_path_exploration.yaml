@@ -1,0 +1,35 @@
+# configs/sft_path_exploration.yaml — Phase 1: Continuous Path Exploration (Tree-of-Thoughts / MCTS)
+model: checkpoints/phase0_agent_native
+base_model_family: qwen_hybrid_deltanet
+
+data:
+  tree_of_thoughts_examples: data/tree_of_thoughts_10k.jsonl
+  mcts_traces: data/mcts_traces_5k.jsonl
+  diverse_sampling: data/diverse_sampling_5k.jsonl
+
+training:
+  method: lora
+  lora:
+    r: 64
+    alpha: 128
+    dropout: 0.05
+    target_modules: all_linear
+  learning_rate: 1e-4
+  epochs: 3
+  batch_size: 32
+  gradient_accumulation_steps: 2
+  sequence_length: 16384
+  precision: bf16
+  gradient_checkpointing: true
+  warmup_ratio: 0.05
+  lr_scheduler_type: cosine
+
+format: tree_of_thoughts
+
+path_exploration_parameters:
+  min_alternative_paths: 5
+  max_alternative_paths: 10
+  require_path_outcome_analysis: true
+
+output: checkpoints/phase1_path_exploration
+checkpoint_interval_minutes: 30

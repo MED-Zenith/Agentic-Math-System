@@ -59,6 +59,7 @@ from reinmann.verify.certificate import (
     create_certificate,
 )
 from reinmann.verify.flint_arb_oracle import FlintArbZeroIsolator, get_flint_isolator
+from reinmann.verify.p_vs_np_oracle import PvsNPComplexityOracle, get_p_vs_np_oracle
 
 logger = logging.getLogger("reinmann.tools.tool_executor")
 
@@ -83,8 +84,10 @@ class ToolExecutor:
         self,
         cas_oracle: Optional[CASOracle] = None,
         flint_isolator: Optional["FlintArbZeroIsolator"] = None,
+        p_vs_np_oracle: Optional[PvsNPComplexityOracle] = None,
     ) -> None:
         self.cas_oracle = cas_oracle or get_cas_oracle()
+        self.p_vs_np_oracle = p_vs_np_oracle or get_p_vs_np_oracle()
         if get_flint_isolator is None:
             # GLM audit F5.1: flint yok — araç zarif biçimde devre dışı.
             self.flint_isolator = None
@@ -134,6 +137,12 @@ class ToolExecutor:
                 scope = "LEAN_KERNEL"
                 verifier_identity = "FormalVerificationGate:Lean4"
                 verifier_version = "lean-4.8.0"
+
+            elif engine_normalized in {"p_vs_np_oracle", "complexity_oracle", "pvsnp"}:
+                success, output, err = self._execute_p_vs_np_oracle(task, args)
+                scope = "SYMBOLIC_IDENTITY"
+                verifier_identity = "PvsNPComplexityOracle:ExactRational"
+                verifier_version = "pvsnp-1.0.0"
 
             else:
                 return ToolExecutionResult(
@@ -197,12 +206,25 @@ class ToolExecutor:
                     "artifact_hash": artifact_hash,
                 }
             elif scope == "LEAN_KERNEL":
-                payload = {
-                    "unwhitelisted_axioms": [],
-                    "contains_sorry": False,
-                    "output": output,
-                    "artifact_hash": artifact_hash,
-                }
+                if (
+                    output.get("kernel_verified") is True
+                    and output.get("contains_sorry") is False
+                    and output.get("unwhitelisted_axioms") == []
+                ):
+                    payload = {
+                        "unwhitelisted_axioms": [],
+                        "contains_sorry": False,
+                        "output": output,
+                        "artifact_hash": artifact_hash,
+                    }
+                else:
+                    logger.info(
+                        "LEAN_KERNEL certificate NOT issued for %s:%s "
+                        "(kernel_verified=%r)",
+                        request.engine,
+                        task,
+                        output.get("kernel_verified"),
+                    )
             else:
                 payload = {"output": output, "artifact_hash": artifact_hash}
 
@@ -312,6 +334,16 @@ class ToolExecutor:
                 "proposition": f"Robin inequality {'holds' if verdict.verified else 'VIOLATED'} for n={n} (oracle: {verdict.status})",
             }
             return verdict.verified, output, None if verdict.verified else verdict.details
+
+        elif t_lower in {
+            "boolean_fourier", "analyze_boolean",
+            "kw_communication", "karchmer_wigderson",
+            "permanent_hessian", "mignon_ressayre",
+            "sat_resolution", "resolution_unsat",
+            "shannon_counting", "natural_proofs",
+            "huang_sensitivity", "hypercube_spectrum",
+        }:
+            return self._execute_p_vs_np_oracle(task, args)
 
         else:
             # Generic safe algebraic evaluation — bu bir DOĞRULAMA DEĞİLDİR.
@@ -428,7 +460,12 @@ class ToolExecutor:
             return False, {}, f"Unknown flint_arb task: '{task}'"
 
     def _execute_lean4(self, task: str, args: dict[str, Any]) -> tuple[bool, dict[str, Any], Optional[str]]:
-        """Handles Lean 4 formalization checks and axiom audits."""
+        """Handles Lean 4 formalization checks, axiom audits, and real kernel execution (fail-closed)."""
+        import os
+        import shutil
+        import subprocess
+        import tempfile
+
         code = str(args.get("code", args.get("formal_code", "")))
         axioms = args.get("axioms", args.get("used_axioms", None))
 
@@ -436,13 +473,182 @@ class ToolExecutor:
             return False, {}, "Missing 'code' argument for Lean 4 formal verification."
 
         valid, msg = verify_lean_formalization(formal_code=code, used_axioms=axioms)
-        output = {
-            "valid": valid,
-            "message": msg,
-            "code_snippet": code[:200],
-            "proposition": f"Lean 4 kernel verification: {msg}",
-        }
-        if valid:
-            return True, output, None
-        else:
+        if not valid:
+            output = {
+                "valid": False,
+                "kernel_verified": False,
+                "contains_sorry": "sorry" in code,
+                "unwhitelisted_axioms": axioms or [],
+                "message": msg,
+                "code_snippet": code[:200],
+                "proposition": f"Lean 4 static rejection: {msg}",
+            }
             return False, output, msg
+
+        # Resolve real Lean 4 binary (fail-closed per INV-01)
+        elan_home = Path(os.environ.get("ELAN_HOME", r"F:\elan"))
+        lean_bin = os.environ.get("LEAN_BIN") or shutil.which("lean")
+        if not lean_bin and (elan_home / "toolchains").is_dir():
+            tc_bins = sorted((elan_home / "toolchains").glob("*/bin/lean.exe"))
+            if tc_bins:
+                lean_bin = str(tc_bins[-1])
+        if not lean_bin and (elan_home / "bin" / "lean.exe").exists():
+            lean_bin = str(elan_home / "bin" / "lean.exe")
+
+        if not lean_bin or not (shutil.which(lean_bin) or Path(lean_bin).exists()):
+            err_msg = (
+                "INCONCLUSIVE: Lean 4 kernel binary not found. "
+                "Cannot issue LEAN_KERNEL certificate without real kernel check (INV-01)."
+            )
+            return (
+                False,
+                {
+                    "valid": False,
+                    "kernel_verified": False,
+                    "message": err_msg,
+                    "code_snippet": code[:200],
+                },
+                err_msg,
+            )
+
+        # If code imports Mathlib and ProofChecker environment is ready, run through check_source
+        if "import Mathlib" in code:
+            try:
+                from reinmann.agents.proof_checker.agent import check_source, installed
+                ok_env, _ = installed()
+                if ok_env:
+                    chk = check_source(code, name=f"ToolExec_{uuid.uuid4().hex[:8]}")
+                    kernel_ok = bool(chk.accepted)
+                    kernel_msg = "Lean 4 kernel verification passed." if kernel_ok else (chk.first_error or chk.summary or "Lean 4 kernel check failed.")
+                    output = {
+                        "valid": kernel_ok,
+                        "kernel_verified": kernel_ok,
+                        "contains_sorry": False,
+                        "unwhitelisted_axioms": [],
+                        "exit_code": chk.exit_code,
+                        "message": kernel_msg,
+                        "code_snippet": code[:200],
+                        "proposition": f"Lean 4 kernel verification: {kernel_msg}",
+                    }
+                    return (True, output, None) if kernel_ok else (False, output, kernel_msg)
+            except Exception as exc:
+                logger.warning("ProofChecker check_source fallback triggered: %s", exc)
+
+        # Standalone Lean 4 kernel execution on temporary .lean file
+        tmp_path: Optional[Path] = None
+        try:
+            with tempfile.NamedTemporaryFile("w", suffix=".lean", delete=False, encoding="utf-8") as tmp:
+                tmp.write(code + "\n")
+                tmp_path = Path(tmp.name)
+
+            proc = subprocess.run(
+                [str(lean_bin), str(tmp_path)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            combined_out = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+            has_error_output = any("error:" in ln.lower() for ln in combined_out.splitlines())
+            kernel_ok = proc.returncode == 0 and not has_error_output
+            kernel_msg = (
+                "Lean 4 kernel verification passed (returncode=0)."
+                if kernel_ok
+                else f"Lean 4 kernel rejected proof (exit={proc.returncode}): {combined_out[:400]}"
+            )
+            output = {
+                "valid": kernel_ok,
+                "kernel_verified": kernel_ok,
+                "contains_sorry": False,
+                "unwhitelisted_axioms": [],
+                "exit_code": proc.returncode,
+                "message": kernel_msg,
+                "code_snippet": code[:200],
+                "proposition": f"Lean 4 kernel verification: {kernel_msg}",
+            }
+            return (True, output, None) if kernel_ok else (False, output, kernel_msg)
+        finally:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+
+    def _execute_p_vs_np_oracle(self, task: str, args: dict[str, Any]) -> tuple[bool, dict[str, Any], Optional[str]]:
+        """Handles deterministic P vs NP & computational complexity oracle tasks."""
+        from dataclasses import asdict as _asdict
+
+        t_lower = task.lower()
+        if t_lower in {"boolean_fourier", "analyze_boolean"}:
+            func_spec = args.get("func_spec", args.get("func", "PARITY"))
+            n_vars = int(args.get("n_vars", 4))
+            cert = self.p_vs_np_oracle.analyze_boolean_function(func_spec, n_vars=n_vars)
+            ok = bool(cert.parseval_residual == 0 and cert.huang_inequality_holds)
+            out = _asdict(cert)
+            out["residual"] = cert.parseval_residual
+            out["proposition"] = (
+                f"Boolean Fourier analysis of {cert.func_name}: deg_R={cert.deg_real}, "
+                f"deg_F2={cert.deg_f2}, deg_F3={cert.deg_f3}, s={cert.sensitivity}, Parseval={cert.parseval_energy}"
+            )
+            return ok, out, None if ok else "Parseval or Huang spectral consistency check failed."
+
+        if t_lower in {"kw_communication", "karchmer_wigderson"}:
+            func_spec = args.get("func_spec", args.get("func", "PARITY"))
+            n_vars = int(args.get("n_vars", 4))
+            cert = self.p_vs_np_oracle.certify_karchmer_wigderson_bound(func_spec, n_vars=n_vars)
+            ok = bool(cert.rank_rational >= 1)
+            out = _asdict(cert)
+            out["residual"] = 0 if ok else 1
+            out["proposition"] = (
+                f"Karchmer-Wigderson rank bound for {cert.func_name}: rank_Q={cert.rank_rational}, "
+                f"Khrapchenko={cert.khrapchenko_formula_bound}, depth>={cert.log_rank_depth_bound}"
+            )
+            return ok, out, None if ok else "Karchmer-Wigderson rank failed."
+
+        if t_lower in {"permanent_hessian", "mignon_ressayre"}:
+            dim = int(args.get("dim", args.get("n", 3)))
+            matrix = args.get("matrix")
+            cert = self.p_vs_np_oracle.certify_permanent_vs_determinant_hessian(n=dim, matrix=matrix)
+            ok = bool(cert.hessian_rank > 0 and cert.permanent_at_witness == 0)
+            out = _asdict(cert)
+            out["residual"] = 0 if ok else 1
+            out["proposition"] = (
+                f"Mignon-Ressayre Hessian for n={dim}: perm(A)={cert.permanent_at_witness}, "
+                f"rank(H)={cert.hessian_rank}, tangent_rank={cert.tangent_hessian_rank}"
+            )
+            return ok, out, None if ok else "Witness permanent is nonzero or Hessian rank degenerated."
+
+        if t_lower in {"sat_resolution", "resolution_unsat"}:
+            instance_spec = args.get("instance", args.get("clauses", "PHP_2_3"))
+            n_vars = int(args.get("n_vars", 0))
+            cert = self.p_vs_np_oracle.certify_sat_and_resolution(instance_spec, n_vars=n_vars)
+            ok = bool((cert.is_satisfiable and cert.unsatisfied_clauses == 0) or (not cert.is_satisfiable and cert.resolution_refuted))
+            out = _asdict(cert)
+            out["residual"] = 0 if ok else 1
+            out["proposition"] = (
+                f"SAT/Resolution audit of {cert.instance_name}: "
+                + (f"SAT with 0 unsatisfied clauses" if cert.is_satisfiable else f"UNSAT refuted in {cert.refutation_steps_count} steps (W={cert.refutation_max_width})")
+            )
+            return ok, out, None if ok else "Neither SAT assignment nor UNSAT resolution refutation succeeded."
+
+        if t_lower in {"shannon_counting", "natural_proofs"}:
+            n_vars = int(args.get("n_vars", 4))
+            max_gates = int(args.get("max_gates", 2))
+            cert = self.p_vs_np_oracle.certify_shannon_and_natural_proofs(n_vars=n_vars, max_gates=max_gates)
+            ok = bool(cert.shannon_gap_positive)
+            out = _asdict(cert)
+            out["residual"] = 0 if ok else 1
+            out["proposition"] = (
+                f"Shannon counting n={n_vars}, gates<={max_gates}: |F_n|={cert.total_boolean_functions} "
+                f"> circuit_ub={cert.circuit_upper_bound}, largeness_thr={cert.natural_proof_largeness_threshold}"
+            )
+            return ok, out, None if ok else f"Shannon counting gap not positive for n={n_vars}, max_gates={max_gates}."
+
+        if t_lower in {"huang_sensitivity", "hypercube_spectrum"}:
+            n_vars = int(args.get("n_vars", 4))
+            cert = self.p_vs_np_oracle.certify_huang_hypercube_spectrum(n_vars=n_vars)
+            ok = bool(cert.square_identity_holds)
+            out = _asdict(cert)
+            out["residual"] = 0 if ok else 1
+            out["proposition"] = (
+                f"Huang Q_{n_vars} spectral certificate: A_{n_vars}^2={n_vars}*I_{cert.vertices}, Tr(A^4)={cert.trace_a4}"
+            )
+            return ok, out, None if ok else "Huang signed adjacency matrix identity failed."
+
+        return False, {}, f"Unknown p_vs_np_oracle task: '{task}'"

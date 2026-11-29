@@ -39,7 +39,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from ...core.response import Extracted, ParseStatus, extract
+from ...core.response import Extracted, ParseStatus, extract, merge_reasoning
 from ..base import Request, Usage
 
 DEFAULT_URL = os.environ.get("REINMANN_VLLM_URL", "http://localhost:8000")
@@ -52,19 +52,30 @@ class VLLMModel:
     gormez; yalnizca registry'de secilir.
     """
 
-    # OllamaModel ile ayni tavan. Token butcesi tavani politika
-    # katmaninin konusu; saglayici yalnizca UYGULAR.
-    MAX_NUM_PREDICT = 3000
+    # OllamaModel ile ayni tavan mantigi; TPU v5e-8 sunucusu 64K baglam
+    # acar (vllm --max-model-len 65536) -> derin dusunce rollerinin 32768
+    # token tamamlama butcesi buraya kadar sigar.
+    MAX_NUM_PREDICT = 32768
 
     def __init__(self, model_id: str, url: str = DEFAULT_URL,
                  family: str = "qwen3_5", max_context: int = 16384,
-                 timeout: int = 3600):
+                 timeout: int = 3600, api_key: str = "ollama"):
         self.model_id = model_id
         self.family = family
         self.max_context = max_context
         self.url = url.rstrip("/")
         self.timeout = timeout
+        # OpenAI-uyumlu Authorization; "ollama" = anahtar YOK (yerel sunucu).
+        # Kaggle TPU tuneli KAGGLE_TPU_API_KEY isterse Bearer olarak gider.
+        self.api_key = api_key
         self.last_truncated = False
+
+    def _headers(self) -> dict:
+        """Ortak HTTP basliklari. Anahtar gercekse Bearer eklenir."""
+        h = {"Content-Type": "application/json"}
+        if self.api_key and self.api_key not in ("ollama", ""):
+            h["Authorization"] = f"Bearer {self.api_key}"
+        return h
 
     # ------------------------------------------------------------------ api
     def _post(self, path: str, payload: dict,
@@ -72,7 +83,7 @@ class VLLMModel:
         req = urllib.request.Request(
             f"{self.url}{path}",
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers=self._headers(),
             method="POST")
         with urllib.request.urlopen(req, timeout=timeout or self.timeout) as r:
             return json.loads(r.read().decode("utf-8"))
@@ -87,8 +98,9 @@ class VLLMModel:
         out: dict[str, Any] = {"model_id": self.model_id, "ok": False,
                                "url": self.url}
         try:
-            with urllib.request.urlopen(f"{self.url}/v1/models",
-                                        timeout=15) as r:
+            req = urllib.request.Request(
+                f"{self.url}/v1/models", headers=self._headers())
+            with urllib.request.urlopen(req, timeout=15) as r:
                 data = json.loads(r.read().decode("utf-8"))
             ids = [m.get("id", "") for m in data.get("data", [])]
             # GLM audit F4.2: bos model listesi artik 'available' DEMEZ (fail-closed).
@@ -168,6 +180,15 @@ class VLLMModel:
         # --- yanit ayristirma (saglayiciya ozgu) -----------------------
         choices = data.get("choices") or []
         raw = choices[0].get("text", "") if choices else ""
+        # vLLM'nin dusunen modelleri (Qwen3, GLM vb.) ic dusunmeyi
+        # `reasoning_content` / `reasoning` alaninda AYRI dondurur. Yalnizca
+        # `text` okunursa dusunme COPE gider; merge_reasoning ile ikisi
+        # birlestirilir, extract() ayirir.
+        reasoning = ""
+        if choices:
+            reasoning = (choices[0].get("reasoning_content")
+                         or choices[0].get("reasoning") or "")
+        raw = merge_reasoning(raw, reasoning)
         finish = choices[0].get("finish_reason") if choices else None
 
         # --- OLCUM: usage alanlari KESIN sayimdir ----------------------

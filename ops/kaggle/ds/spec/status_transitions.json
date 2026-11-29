@@ -1,0 +1,36 @@
+{
+  "version": "1.0.0",
+  "authority": "GRAPH_WRITER",
+  "rule": "Gecersiz gecis bir hata degil, bir SPEC_CONFLICT olayidir: olay duruma yazilir, auditor uyarir, ajan bilgilendirilir. Gecis sessizce yutulmaz.",
+  "conflict_precedence": [
+    "S:KERNEL_CHECKED her zaman kazanir: hicbir olay bir bicimsel olarak onaylanmis iddiayi S:REFUTED yapamaz.",
+    "S:REFUTED kazanir: hicbir olay sertifikasiz bir iddiayi S:REFUTED yapamaz.",
+    "Esit oncelikli celiskiler E:EventConflictDetected uretir ve dead-letter'a gider."
+  ],
+  "transitions": [
+    { "from": "S:PROPOSED", "to": ["S:OPEN", "S:MALFORMED", "S:TRIVIAL_OR_KNOWN", "S:BLOCKED_ASSUMPTION", "S:WITHDRAWN", "S:REFUTED", "S:SUPERSEDED", "S:UNRESOLVED", "S:INVALIDATED"],
+      "by": ["E:SkepticVerdictIssued", "E:AttackPlanned", "E:CounterexampleCertified", "E:HypothesisWithdrawn", "E:ProofSuperseded", "E:VerifierPhaseClosed", "E:InvalidationPropagated"] },
+    { "from": "S:OPEN", "to": ["S:ATTACKED_CLEAN", "S:REFUTED", "S:FORMALIZING", "S:BLOCKED_ASSUMPTION", "S:SUPERSEDED", "S:WITHDRAWN", "S:UNRESOLVED", "S:OPEN", "S:INVALIDATED"],
+      "by": ["E:AttackCoverageRecorded", "E:CounterexampleCertified", "E:FormalizationRequested", "E:AssumptionDeclared", "E:ProofSuperseded", "E:HypothesisWithdrawn", "E:VerifierPhaseClosed", "E:InvalidationPropagated"] },
+    { "from": "S:ATTACKED_CLEAN", "to": ["S:REFUTED", "S:FORMALIZING", "S:UNRESOLVED", "S:SUPERSEDED", "S:OPEN", "S:INVALIDATED"],
+      "by": ["E:CounterexampleCertified", "E:FormalizationRequested", "E:VerifierPhaseClosed", "E:ProofSuperseded", "E:AttackPlanned", "E:InvalidationPropagated"] },
+    { "from": "S:FORMALIZING", "to": ["S:FORMALIZED", "S:KERNEL_FAILED", "S:REFUTED", "S:SUPERSEDED", "S:INVALIDATED"],
+      "by": ["E:KernelCheckRequested", "E:FormalizationFailed", "E:CounterexampleCertified", "E:ProofSuperseded", "E:InvalidationPropagated"] },
+    { "from": "S:FORMALIZED", "to": ["S:KERNEL_CHECKED", "S:KERNEL_FAILED", "S:REFUTED", "S:UNRESOLVED", "S:SUPERSEDED", "S:INVALIDATED"],
+      "by": ["E:KernelCheckPassed", "E:KernelCheckFailed", "E:CounterexampleCertified", "E:VerifierPhaseClosed", "E:ProofSuperseded", "E:InvalidationPropagated"] },
+    { "from": "S:KERNEL_FAILED", "to": ["S:FORMALIZING", "S:SUPERSEDED", "S:REFUTED", "S:UNRESOLVED", "S:INVALIDATED"],
+      "by": ["E:FormalizationRequested", "E:ProofSuperseded", "E:CounterexampleCertified", "E:VerifierPhaseClosed", "E:InvalidationPropagated"] },
+    { "from": "S:KERNEL_CHECKED", "to": ["S:SUPERSEDED", "S:INVALIDATED"],
+      "by": ["E:ProofSuperseded", "E:InvalidationPropagated"] },
+    { "from": "S:BLOCKED_ASSUMPTION", "to": ["S:OPEN", "S:REFUTED", "S:SUPERSEDED", "S:WITHDRAWN", "S:INVALIDATED"],
+      "by": ["E:KernelCheckPassed", "E:CounterexampleCertified", "E:ProofSuperseded", "E:HypothesisWithdrawn", "E:InvalidationPropagated"] },
+    { "from": "S:UNRESOLVED", "to": ["S:ATTACKED_CLEAN", "S:FORMALIZING", "S:OPEN", "S:REFUTED", "S:SUPERSEDED", "S:UNRESOLVED", "S:INVALIDATED"],
+      "by": ["E:AttackCoverageRecorded", "E:FormalizationRequested", "E:AttackPlanned", "E:CounterexampleCertified", "E:ProofSuperseded", "E:VerifierPhaseClosed", "E:InvalidationPropagated"] }
+  ],
+  "invariants": [
+    "S:REFUTED, S:MALFORMED, S:TRIVIAL_OR_KNOWN, S:WITHDRAWN, S:SUPERSEDED, S:INVALIDATED terminaldir: hicbir gecis listesinde cikislari yoktur.",
+    "S:KERNEL_CHECKED yalnizca E:KernelCheckPassed ile ve yalnizca PROOF_CHECKER servisinden gelen olayla yazilir.",
+    "S:REFUTED yalnizca E:CounterexampleCertified veya bir N:COUNTEREXAMPLE dugumunun S:KERNEL_CHECKED olmasiyla yazilir.",
+    "S:INVALIDATED yalnizca X:REQUIRES kenari uzerinden yayilir; X:ASSUMES kenari uzerinden yayilmaz."
+  ]
+}

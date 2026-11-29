@@ -15,10 +15,12 @@
       ]
     },
     "finding": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "basis": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "sources": {
       "type": "array",

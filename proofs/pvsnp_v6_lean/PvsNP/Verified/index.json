@@ -1,0 +1,412 @@
+{
+  "modules": [
+    {
+      "stem": "V_V7_W001_A0004_T2_489357",
+      "module_name": "PvsNP.Verified.V_V7_W001_A0004_T2_489357",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W001_A0004.explicit_4n_B2_lowerBound_reduction"
+      ],
+      "theorem_signatures": [
+        "explicit_4n_B2_lowerBound_reduction : Sub_1 → Sub_2 → _root_.Statement.Explicit_4n_B2_LowerBound"
+      ],
+      "claimed_target": "REDUCTION:N4_EXPLICIT_4N_B2_LB",
+      "code_sha256": "de01b5f64ccb96497abc4941a90004085337fcaa6b923b63ba02184b0f333b41",
+      "promoted_at": 1795773596.1958308
+    },
+    {
+      "stem": "V_V7_W001_A0003_T5_877049",
+      "module_name": "PvsNP.Verified.V_V7_W001_A0003_T5_877049",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W001_A0003.sat_not_in_ppoly_reduction"
+      ],
+      "theorem_signatures": [
+        "sat_not_in_ppoly_reduction : Sub_1 → Sub_2 → ¬ _root_.Statement.InPpoly _root_.PvsNP.Problems.satLang"
+      ],
+      "claimed_target": "REDUCTION:N5_SAT_NOT_IN_PPOLY",
+      "code_sha256": "4438091f835007df4cabb7c9a775bdb5f6915340d8147e522e63f8ea4f27836d",
+      "promoted_at": 1795774986.2507277
+    },
+    {
+      "stem": "V_V7_W002_A0007_T4_702727",
+      "module_name": "PvsNP.Verified.V_V7_W002_A0007_T4_702727",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W002_A0007.np_not_in_ppoly_reduction"
+      ],
+      "theorem_signatures": [
+        "np_not_in_ppoly_reduction : Sub_1 → Sub_2 → _root_.Statement.NP_not_in_Ppoly"
+      ],
+      "claimed_target": "REDUCTION:N5_SAT_NOT_IN_PPOLY_SUB_1",
+      "code_sha256": "779665d3bd24467485c4b4146ff656476b33ed9bb138d8f08e79593cb4d9965b",
+      "promoted_at": 1795778809.0022428
+    },
+    {
+      "stem": "V_V7_W004_A0015_T4_145813",
+      "module_name": "PvsNP.Verified.V_V7_W004_A0015_T4_145813",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W004_A0015.sat_ppoly_transfer_reduction"
+      ],
+      "theorem_signatures": [
+        "sat_ppoly_transfer_reduction : Sub_1 → Sub_2 → _root_.Statement.InPpoly _root_.PvsNP.Problems.satLang → ∀ L : _root_.Statement.Lang, _root_.Statement.InNP L → _root_.Statement.InPpoly L"
+      ],
+      "claimed_target": "REDUCTION:N5_SAT_NOT_IN_PPOLY_SUB_2",
+      "code_sha256": "0b6aa4fec97b85802f5380e06bee0f5bf17284317ce1c764bf7703f2a5771cf6",
+      "promoted_at": 1795785255.9391687
+    },
+    {
+      "stem": "V_V7_W004_A0014_T4_903504",
+      "module_name": "PvsNP.Verified.V_V7_W004_A0014_T4_903504",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W004_A0014.sat_no_polynomial_size_B2_reduction"
+      ],
+      "theorem_signatures": [
+        "sat_no_polynomial_size_B2_reduction : Sub_1 → ∀ p : Polynomial ℕ, ∃ n : ℕ, ¬ _root_.Statement.ComputesB2 n (_root_.Statement.sliceLang _root_.PvsNP.Problems.satLang n) (p.eval n)"
+      ],
+      "claimed_target": "REDUCTION:N5_SAT_NOT_IN_PPOLY_SUB_1_SUB_2",
+      "code_sha256": "64e7585406a1b855eeed55146e14f9d1c2f490596b974577e4c4d3f8f5756604",
+      "promoted_at": 1795787008.836351
+    },
+    {
+      "stem": "V_V7_W004_A0013_T5_436126",
+      "module_name": "PvsNP.Verified.V_V7_W004_A0013_T5_436126",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W004_A0013.satLang_inNP_reduction"
+      ],
+      "theorem_signatures": [
+        "satLang_inNP_reduction : Sub_1 → Sub_2 → _root_.Statement.InNP _root_.PvsNP.Problems.satLang"
+      ],
+      "claimed_target": "REDUCTION:N5_SAT_NOT_IN_PPOLY_SUB_1_SUB_1",
+      "code_sha256": "cbb15e69503caf4dde230fe5095c1130b68f2c06afda34ef302edcddb54c2ffa",
+      "promoted_at": 1795787541.54275
+    },
+    {
+      "stem": "V_V7_W005_A0020_T3_940176",
+      "module_name": "PvsNP.Verified.V_V7_W005_A0020_T3_940176",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W005_A0020.cook_levin_exact_padding_output_bits_reduction"
+      ],
+      "theorem_signatures": [
+        "cook_levin_exact_padding_output_bits_reduction : Sub_1 → Sub_2 → ∀ L : _root_.Statement.Lang, _root_.Statement.InNP L → ∃ (f : List Bool → List Bool) (q r : Polynomial ℕ), (∀ x : List Bool, L x = _root_.PvsNP.Problems.satLang (f x)) ∧ (∀ x : List Bool, (f x).length = q.eval x.length) ∧ (∀ n k : ℕ, _root_.Statement.ComputesB2 n (fun x : Fin n → Bool => _root_.PvsNP.Problems.getBit (f (List.ofFn x)) k) (r.eval n))"
+      ],
+      "claimed_target": "REDUCTION:N5_SAT_NOT_IN_PPOLY_SUB_2_SUB_1",
+      "code_sha256": "0af52a5aaa137a063f9da428d608f9b443aae24cdffbf0bd7e9654799ea25191",
+      "promoted_at": 1795790048.6877623
+    },
+    {
+      "stem": "V_V7_W005_A0019_T5_593681",
+      "module_name": "PvsNP.Verified.V_V7_W005_A0019_T5_593681",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W005_A0019.satLang_iff_linear_evaluation_witness"
+      ],
+      "theorem_signatures": [
+        "satLang_iff_linear_evaluation_witness : ∀ x : List Bool, _root_.PvsNP.Problems.satLang x = true ↔ ∃ w : List Bool, w.length ≤ x.length ∧ _root_.PvsNP.Verified.Attempt_V7_W004_A0013.satVerifier (x, w) = true"
+      ],
+      "claimed_target": "N5_SAT_NOT_IN_PPOLY_SUB_1_SUB_1_STEP2",
+      "code_sha256": "adec742ac995e1c9a31a117dc42739ff7fdb276887d876e28f115bd9fa26b0f0",
+      "promoted_at": 1795791646.4255357
+    },
+    {
+      "stem": "V_V7_W007_A0026_T3_41406",
+      "module_name": "PvsNP.Verified.V_V7_W007_A0026_T3_41406",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W007_A0026.cook_levin_polytime_exact_padding_reduction"
+      ],
+      "theorem_signatures": [
+        "cook_levin_polytime_exact_padding_reduction : Sub_1 → Sub_2 → ∀ L : _root_.Statement.Lang, _root_.Statement.InNP L → ∃ (f : List Bool → List Bool) (q : Polynomial ℕ), (∀ x : List Bool, L x = _root_.PvsNP.Problems.satLang (f x)) ∧ (∀ x : List Bool, (f x).length = q.eval x.length) ∧ Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f)"
+      ],
+      "claimed_target": "REDUCTION:N5_SAT_NOT_IN_PPOLY_SUB_2_SUB_1_STEP1",
+      "code_sha256": "347696270a83e2dfe213dcaeb1345193d1a3348cf7a99471bf7dcf5845599674",
+      "promoted_at": 1795798215.9601567
+    },
+    {
+      "stem": "V_V7_W008_A0032_T1_165337",
+      "module_name": "PvsNP.Verified.V_V7_W008_A0032_T1_165337",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W008_A0032.p_eq_np_via_sat_reduction"
+      ],
+      "theorem_signatures": [
+        "p_eq_np_via_sat_reduction : Sub_1 → Sub_2 → Sub_3 → _root_.Statement.P_eq_NP"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP",
+      "code_sha256": "ca8bb09674aedee3902c4dbfe91a750307e172cb2cd711a2a59ae6c393013769",
+      "promoted_at": 1795802414.296053
+    },
+    {
+      "stem": "V_V7_W008_A0030_T1_504709",
+      "module_name": "PvsNP.Verified.V_V7_W008_A0030_T1_504709",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W008_A0030.sat_preserving_exact_padding_reduction"
+      ],
+      "theorem_signatures": [
+        "sat_preserving_exact_padding_reduction : Sub_1 → Sub_2 → ∀ (f : List Bool → List Bool) (p : Polynomial ℕ), (∀ x : List Bool, (f x).length ≤ p.eval x.length) → Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f) → ∃ (g : List Bool → List Bool) (q : Polynomial ℕ), (∀ x : List Bool, _root_.PvsNP.Problems.satLang (f x) = _root_.PvsNP.Problems.satLang (g x)) ∧ (∀ x : List Bool, (g x).length = q.eval x.length) ∧ Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id g)"
+      ],
+      "claimed_target": "REDUCTION:N5_SAT_NOT_IN_PPOLY_SUB_2_SUB_1_STEP1_STEP2",
+      "code_sha256": "8640bebe82c861dd3256ed7a57429abaef84c70e9ee7ca7bf700e9a5bb259dd3",
+      "promoted_at": 1795802722.0231712
+    },
+    {
+      "stem": "V_V7_W009_A0036_T2_442360",
+      "module_name": "PvsNP.Verified.V_V7_W009_A0036_T2_442360",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W009_A0036.root_p_eq_np_step2_reduction"
+      ],
+      "theorem_signatures": [
+        "root_p_eq_np_step2_reduction (h₁ : Sub_1) : ∀ (L M : _root_.Statement.Lang) (f : List Bool → List Bool) (p : Polynomial ℕ), (∀ x : List Bool, L x = M (f x)) → (∀ x : List Bool, (f x).length ≤ p.eval x.length) → Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f) → _root_.Statement.InP M → _root_.Statement.InP L"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP_STEP2",
+      "code_sha256": "8cc01f3b09fdc448c861f801b66d7acbbfc0c365f6373a8009ed9b8511c4884f",
+      "promoted_at": 1795806566.051616
+    },
+    {
+      "stem": "V_V7_W009_A0035_T3_201699",
+      "module_name": "PvsNP.Verified.V_V7_W009_A0035_T3_201699",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W009_A0035.cook_levin_polytime_output_bound_reduction"
+      ],
+      "theorem_signatures": [
+        "cook_levin_polytime_output_bound_reduction : Sub_1 → Sub_2 → ∀ L : _root_.Statement.Lang, _root_.Statement.InNP L → ∃ (f : List Bool → List Bool) (p : Polynomial ℕ), (∀ x : List Bool, L x = _root_.PvsNP.Problems.satLang (f x)) ∧ (∀ x : List Bool, (f x).length ≤ p.eval x.length) ∧ Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f)"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP_STEP1",
+      "code_sha256": "9363757bd36d207d076a7dd9caa02672ca42077ac4d6cefdd22a7510d7680f92",
+      "promoted_at": 1795807321.8248932
+    },
+    {
+      "stem": "V_V7_W010_A0040_T2_439361",
+      "module_name": "PvsNP.Verified.V_V7_W010_A0040_T2_439361",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W010_A0040.sat_inP_reduction"
+      ],
+      "theorem_signatures": [
+        "sat_inP_reduction (h₁ : Sub_1) (h₂ : Sub_2) : _root_.Statement.InP _root_.PvsNP.Problems.satLang"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP_STEP3",
+      "code_sha256": "d879162266c355929e8d36523dd36c8374774ea82235071d4c67d3486adf0a5f",
+      "promoted_at": 1795811560.4923172
+    },
+    {
+      "stem": "V_V7_W010_A0038_T5_492015",
+      "module_name": "PvsNP.Verified.V_V7_W010_A0038_T5_492015",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W010_A0038.cook_levin_bit_assembly_reduction"
+      ],
+      "theorem_signatures": [
+        "cook_levin_bit_assembly_reduction (h₁ : Sub_1) (h₂ : Sub_2) : ∀ L : _root_.Statement.Lang, _root_.Statement.InNP L → ∃ f : List Bool → List Bool, (∀ x : List Bool, L x = _root_.PvsNP.Problems.satLang (f x)) ∧ Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f)"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP_STEP1_STEP1",
+      "code_sha256": "c1024e702c931cdc6597addbe319092217173f11747331f218d2671402c332ad",
+      "promoted_at": 1795812614.0407686
+    },
+    {
+      "stem": "V_V7_W010_A0039_T4_896330",
+      "module_name": "PvsNP.Verified.V_V7_W010_A0039_T4_896330",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W010_A0039.tm2_polytime_list_output_length_reduction"
+      ],
+      "theorem_signatures": [
+        "tm2_polytime_list_output_length_reduction (h₁ : Sub_1) : ∀ f : List Bool → List Bool, Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f) → ∃ p : Polynomial ℕ, ∀ x : List Bool, (f x).length ≤ p.eval x.length"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP_STEP1_STEP2",
+      "code_sha256": "63022f3fcf4e66e5c7fa68c14eed01cb52d9b55368a2743d4dd203879ce614e4",
+      "promoted_at": 1795814018.1731715
+    },
+    {
+      "stem": "V_V7_W011_A0041_T4_494678",
+      "module_name": "PvsNP.Verified.V_V7_W011_A0041_T4_494678",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W011_A0041.cook_levin_length_bit_oracles_reduction"
+      ],
+      "theorem_signatures": [
+        "cook_levin_length_bit_oracles_reduction (h₁ : Sub_1) (h₂ : Sub_2) : ∀ L : _root_.Statement.Lang, _root_.Statement.InNP L → ∃ (len : List Bool → List Bool) (bit : List Bool × List Bool → Bool), Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id len) ∧ Nonempty (@Turing.TM2ComputableInPolyTime (List Bool × List Bool) Bool (Option Bool) Bool _root_.Statement.encodeWitnessPair _root_.Statement.encodeBoolOut bit) ∧ (∀ x : List Bool, L x = _root_.PvsNP.Problems.satLang (_root_.PvsNP.Verified.Attempt_V7_W010_A0038.assembleBits len bit x))"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP_STEP1_STEP1_SUB_1",
+      "code_sha256": "85bb223fac97eefdc3060b903e0eedb6bd42109a07f108a0fe179b23f3c9265f",
+      "promoted_at": 1795816705.3120668
+    },
+    {
+      "stem": "V_V7_W011_A0042_T4_34997",
+      "module_name": "PvsNP.Verified.V_V7_W011_A0042_T4_34997",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W011_A0042.assemble_bits_polytime_reduction"
+      ],
+      "theorem_signatures": [
+        "assemble_bits_polytime_reduction (h₁ : Sub_1) (h₂ : Sub_2) : ∀ (len : List Bool → List Bool) (bit : List Bool × List Bool → Bool), Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id len) → Nonempty (@Turing.TM2ComputableInPolyTime (List Bool × List Bool) Bool (Option Bool) Bool _root_.Statement.encodeWitnessPair _root_.Statement.encodeBoolOut bit) → Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id (_root_.PvsNP.Verified.Attempt_V7_W010_A0038.assembleBits len bit))"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP_STEP1_STEP1_SUB_2",
+      "code_sha256": "def96928aaeb48bd8316b99e314200cc874bda27b524acbd4b9cdf88678ca805",
+      "promoted_at": 1795817160.6412778
+    },
+    {
+      "stem": "V_V7_W012_A0045_T3_222226",
+      "module_name": "PvsNP.Verified.V_V7_W012_A0045_T3_222226",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W012_A0045.cook_levin_verifier_polytime_reduction"
+      ],
+      "theorem_signatures": [
+        "cook_levin_verifier_polytime_reduction (h₁ : Sub_1) (h₂ : Sub_2) : ∀ (L : _root_.Statement.Lang) (p : Polynomial ℕ) (V : List Bool × List Bool → Bool), Nonempty (@Turing.TM2ComputableInPolyTime (List Bool × List Bool) Bool (Option Bool) Bool _root_.Statement.encodeWitnessPair _root_.Statement.encodeBoolOut V) → (∀ x : List Bool, L x = true ↔ ∃ w : List Bool, w.length ≤ p.eval x.length ∧ V (x, w) = true) → ∃ f : List Bool → List Bool, (∀ x : List Bool, L x = _root_.PvsNP.Problems.satLang (f x)) ∧ Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f)"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP_STEP1_STEP1_SUB_1_STEP1",
+      "code_sha256": "e333c1eb30a1bea4ac1b3b6539b4c5bcdb7b9e423387fc7d936687eb276829b1",
+      "promoted_at": 1795819347.787603
+    },
+    {
+      "stem": "V_V7_W013_A0051_T4_384235",
+      "module_name": "PvsNP.Verified.V_V7_W013_A0051_T4_384235",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W013_A0051.assemble_bits_polytime_explicit_length_bound_reduction"
+      ],
+      "theorem_signatures": [
+        "assemble_bits_polytime_explicit_length_bound_reduction (h₁ : Sub_1) : ∀ (len : List Bool → List Bool) (bit : List Bool × List Bool → Bool) (p : Polynomial ℕ), Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id len) → Nonempty (@Turing.TM2ComputableInPolyTime (List Bool × List Bool) Bool (Option Bool) Bool _root_.Statement.encodeWitnessPair _root_.Statement.encodeBoolOut bit) → (∀ x : List Bool, (len x).length ≤ p.eval x.length) → Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id (_root_.PvsNP.Verified.Attempt_V7_W010_A0038.assembleBits len bit))"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP_STEP1_STEP1_SUB_2_STEP2",
+      "code_sha256": "69179505b5a1c13168f3195263f93457bb7252c190c96c95857381cf6cdaa664",
+      "promoted_at": 1795826502.0343823
+    },
+    {
+      "stem": "V_V7_W014_A0055_T1_249415",
+      "module_name": "PvsNP.Verified.V_V7_W014_A0055_T1_249415",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W014_A0055.satDecision_agrees_with_satLang_reduction"
+      ],
+      "theorem_signatures": [
+        "satDecision_agrees_with_satLang_reduction (h₁ : Sub_1) : ∀ x : List Bool, _root_.PvsNP.Verified.Attempt_V7_W010_A0040.satDecision x = _root_.PvsNP.Problems.satLang x"
+      ],
+      "claimed_target": "REDUCTION:ROOT_P_EQ_NP_STEP3_STEP2",
+      "code_sha256": "81cd211fa5a1b216404ad5f4c357cd8cb9d718a281c05a90b5e4c05879b8fcfd",
+      "promoted_at": 1795829373.2352955
+    },
+    {
+      "stem": "V_V7_W015_A0058_T1_228572",
+      "module_name": "PvsNP.Verified.V_V7_W015_A0058_T1_228572",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W015_A0058.tm2_list_output_polytime_to_B2_reduction"
+      ],
+      "theorem_signatures": [
+        "tm2_list_output_polytime_to_B2_reduction : Sub_1 → ∀ (f : List Bool → List Bool) (q : Polynomial ℕ), Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f) → (∀ x : List Bool, (f x).length = q.eval x.length) → ∃ r : Polynomial ℕ, ∀ n k : ℕ, _root_.Statement.ComputesB2 n (fun x : Fin n → Bool => _root_.PvsNP.Problems.getBit (f (List.ofFn x)) k) (r.eval n)"
+      ],
+      "claimed_target": "REDUCTION:N5_SAT_NOT_IN_PPOLY_SUB_2_SUB_1_STEP2",
+      "code_sha256": "402d5ea544f0c1d38e3ac52249bed8ee6da4015aea3ef44c305569852241f66e",
+      "promoted_at": 1795859310.945658
+    },
+    {
+      "stem": "V_V7_W020_A0078_T1_965268",
+      "module_name": "PvsNP.Verified.V_V7_W020_A0078_T1_965268",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W020_A0078.guarded_output_bits_polytime_to_B2_reduction"
+      ],
+      "theorem_signatures": [
+        "guarded_output_bits_polytime_to_B2_reduction (h₁ : Sub_1) : ∀ (f : List Bool → List Bool) (q : Polynomial ℕ), Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f) → (∀ x : List Bool, (f x).length = q.eval x.length) → ∃ r : Polynomial ℕ, ∀ n k : ℕ, _root_.Statement.ComputesB2 n (fun x : Fin n → Bool => if k < q.eval n then _root_.PvsNP.Problems.getBit (f (List.ofFn x)) k else false) (r.eval n)"
+      ],
+      "claimed_target": "REDUCTION:N5_SAT_NOT_IN_PPOLY_SUB_2_SUB_1_STEP2_STEP1",
+      "code_sha256": "50d60cec21aef20ee01354571e7a895a4bf99acaebc2953aef1f2e6decc5c950",
+      "promoted_at": 1795870047.024159
+    },
+    {
+      "stem": "V_V7_W021_A0084_T1_961212",
+      "module_name": "PvsNP.Verified.V_V7_W021_A0084_T1_961212",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W021_A0084.tm2_polytime_output_encoding_length"
+      ],
+      "theorem_signatures": [
+        "tm2_polytime_output_encoding_length : ∀ {α β Γ Λ : Type} (ea : α → List Γ) (eb : β → List Λ) (f : α → β), Nonempty (@Turing.TM2ComputableInPolyTime α β Γ Λ ea eb f) → ∃ p : Polynomial ℕ, ∀ a : α, (eb (f a)).length ≤ p.eval (ea a).length"
+      ],
+      "claimed_target": "ROOT_P_EQ_NP_STEP1_STEP2_STEP1",
+      "code_sha256": "7e68e4c9f73d49e23fa9ea73678069a7e0f4e80847a6c4f70e6476e59f4cce27",
+      "promoted_at": 1795898011.488138
+    },
+    {
+      "stem": "V_AutoMP_ROOT_P_EQ_NP_STEP1_STEP2_53919",
+      "module_name": "PvsNP.Verified.V_AutoMP_ROOT_P_EQ_NP_STEP1_STEP2_53919",
+      "theorems": [
+        "PvsNP.Verified.AutoMP_ROOT_P_EQ_NP_STEP1_STEP2.auto_mp_root_p_eq_np_step1_step2"
+      ],
+      "theorem_signatures": [
+        "auto_mp_root_p_eq_np_step1_step2 : (∀ f : List Bool → List Bool, Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f) → ∃ p : Polynomial ℕ, ∀ x : List Bool, (f x).length ≤ p.eval x.length)"
+      ],
+      "claimed_target": "ROOT_P_EQ_NP_STEP1_STEP2",
+      "code_sha256": "ed6cffc507e26f1c7573fadf0616c77d2f3984584b051f1eb4309435cb8e8278",
+      "promoted_at": 1795898104.214891
+    },
+    {
+      "stem": "V_V7_W022_A0088_T1_438204",
+      "module_name": "PvsNP.Verified.V_V7_W022_A0088_T1_438204",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W022_A0088.inP_comp_polytime_list_output_direct"
+      ],
+      "theorem_signatures": [
+        "inP_comp_polytime_list_output_direct : ∀ (M : _root_.Statement.Lang) (f : List Bool → List Bool) (p : Polynomial ℕ), (∀ x : List Bool, (f x).length ≤ p.eval x.length) → Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f) → _root_.Statement.InP M → _root_.Statement.InP (fun x => M (f x))"
+      ],
+      "claimed_target": "ROOT_P_EQ_NP_STEP2_STEP1",
+      "code_sha256": "f55cb97a25cc8a10238dc9ad7d69691971592a0b55ac72dac079e83d14c51950",
+      "promoted_at": 1795903493.709521
+    },
+    {
+      "stem": "V_AutoMP_ROOT_P_EQ_NP_STEP2_536625",
+      "module_name": "PvsNP.Verified.V_AutoMP_ROOT_P_EQ_NP_STEP2_536625",
+      "theorems": [
+        "PvsNP.Verified.AutoMP_ROOT_P_EQ_NP_STEP2.auto_mp_root_p_eq_np_step2"
+      ],
+      "theorem_signatures": [
+        "auto_mp_root_p_eq_np_step2 : (∀ (L M : _root_.Statement.Lang) (f : List Bool → List Bool) (p : Polynomial ℕ), (∀ x : List Bool, L x = M (f x)) → (∀ x : List Bool, (f x).length ≤ p.eval x.length) → Nonempty (@Turing.TM2ComputableInPolyTime (List Bool) (List Bool) Bool Bool id id f) → _root_.Statement.InP M → _root_.Statement.InP L)"
+      ],
+      "claimed_target": "ROOT_P_EQ_NP_STEP2",
+      "code_sha256": "88f102498e72451f9724f1f883ddba996ee201dd9375b68e8b1182debde8dea3",
+      "promoted_at": 1795903586.892168
+    },
+    {
+      "stem": "V_V7_W027_A0108_T1_246398",
+      "module_name": "PvsNP.Verified.V_V7_W027_A0108_T1_246398",
+      "theorems": [
+        "PvsNP.Verified.Attempt_V7_W027_A0108.satDecision_search_spec"
+      ],
+      "theorem_signatures": [
+        "satDecision_search_spec : ∀ x : List Bool, _root_.PvsNP.Verified.Attempt_V7_W010_A0040.satDecision x = true ↔ ∃ w : List Bool, w.length ≤ x.length ∧ _root_.PvsNP.Verified.Attempt_V7_W004_A0013.satVerifier (x, w) = true"
+      ],
+      "claimed_target": "ROOT_P_EQ_NP_STEP3_STEP2_STEP1",
+      "code_sha256": "5a53d8ebb374f86e4ee59007c2590e9f44110146c0fafc194cd017fd55966b85",
+      "promoted_at": 1795917287.6670566
+    },
+    {
+      "stem": "V_AutoMP_ROOT_P_EQ_NP_STEP3_STEP2_321948",
+      "module_name": "PvsNP.Verified.V_AutoMP_ROOT_P_EQ_NP_STEP3_STEP2_321948",
+      "theorems": [
+        "PvsNP.Verified.AutoMP_ROOT_P_EQ_NP_STEP3_STEP2.auto_mp_root_p_eq_np_step3_step2"
+      ],
+      "theorem_signatures": [
+        "auto_mp_root_p_eq_np_step3_step2 : (∀ x : List Bool, _root_.PvsNP.Verified.Attempt_V7_W010_A0040.satDecision x = _root_.PvsNP.Problems.satLang x)"
+      ],
+      "claimed_target": "ROOT_P_EQ_NP_STEP3_STEP2",
+      "code_sha256": "31fa7fcfcace9028d574917a382aa4414d8aea7a9706e9578d7b15826a845435",
+      "promoted_at": 1795917362.2702923
+    }
+  ],
+  "signatures": {
+    "11b40dffa26540d4c1f3c879fbe9df81fea4872695abcb42362af61ba87c4ab0": "PvsNP.Verified.V_V7_W001_A0004_T2_489357",
+    "ea992664661f94c7e7a13b70334bbb4600284fe9c3226fbf486c5a1e5968730d": "PvsNP.Verified.V_V7_W001_A0003_T5_877049",
+    "94474283e737211f65515b1f4b79755739f202aa0318eea3f5444ba4128a63b2": "PvsNP.Verified.V_V7_W002_A0007_T4_702727",
+    "a73e412707cfcf9ced6f055e020ea42618ebe6d53e2e1257108ca310926abe97": "PvsNP.Verified.V_V7_W004_A0015_T4_145813",
+    "88a19b6aad2fd20e7f2079e4a0e34d5e04e0deaaf1ade340ff8531c65ef28831": "PvsNP.Verified.V_V7_W004_A0014_T4_903504",
+    "03cbc191eaabcabeab017e0dc63553efc3f9e8fd362abe0be0e3996bed1046c9": "PvsNP.Verified.V_V7_W004_A0013_T5_436126",
+    "2797d21dfc532192501e1d8c5ae1a43828100e35e4dff5bb92b6213bab91b596": "PvsNP.Verified.V_V7_W005_A0020_T3_940176",
+    "2c410e175da212b0ed6e92f6bedd510e3a10c537c3d8fcc6f3c9417d2f1f09f7": "PvsNP.Verified.V_V7_W005_A0019_T5_593681",
+    "36c7e71b19f4a11563f5dcdfe9c2538b1be6cc470f91e30ca46f1e81f9fc4cf6": "PvsNP.Verified.V_V7_W007_A0026_T3_41406",
+    "597b28cff37d809a18f17b4be35e232671335b8288b30326299e8a69133e8bf3": "PvsNP.Verified.V_V7_W008_A0032_T1_165337",
+    "d43be8603868d62c8ff28b33640fe7783acd984652592af64513e6573bc02ac4": "PvsNP.Verified.V_V7_W008_A0030_T1_504709",
+    "c81c5f4eed78fc0e5a52b63867726d54690f79571c0e1be60f5f7467ece6d507": "PvsNP.Verified.V_V7_W009_A0036_T2_442360",
+    "432aae97b5992f1efd4be62012847c78bb36c392aa8d03f0dab2167ba381404a": "PvsNP.Verified.V_V7_W009_A0035_T3_201699",
+    "5a19c736edf878699a393d77f330ade610e386a10473a742e9f95f7386262604": "PvsNP.Verified.V_V7_W010_A0040_T2_439361",
+    "c6e20bfafa867b318bc439111680f7ae2a7173315ea94ef34f4d5ddd07fe3d6c": "PvsNP.Verified.V_V7_W010_A0038_T5_492015",
+    "1c6c0bde7af039231ea061fc23c6b26290ec91448f0afa71f1b0fa409172318f": "PvsNP.Verified.V_V7_W010_A0039_T4_896330",
+    "2fc754d7a553dab45c03518aa0366946ec68b75a3ba5b524a8d3e7ab4dfab60a": "PvsNP.Verified.V_V7_W011_A0041_T4_494678",
+    "d3a99970f03eb377cb16dc2b11733d1c4905068aebca933266308b1e4d76368b": "PvsNP.Verified.V_V7_W011_A0042_T4_34997",
+    "20124c76356d89c0bc86de57de1cbf1e08b5a4ca141abde294257dd1e3bafdb2": "PvsNP.Verified.V_V7_W012_A0045_T3_222226",
+    "a2d118792639c2a78cedc294b8fe42567994614633162a764a3eecbbda2a5ab0": "PvsNP.Verified.V_V7_W013_A0051_T4_384235",
+    "e26965edb43122b31c2d861574671c4f583dab7a61fbaecf5785768646ba71ec": "PvsNP.Verified.V_V7_W014_A0055_T1_249415",
+    "76d591d2408e44caa2e917b6ca852abb14f3bc5b14b06f6690787ddcdc449ac8": "PvsNP.Verified.V_V7_W015_A0058_T1_228572",
+    "5e7d9ff64720161e06d0e8633d3c166a1f723438abcdec0408a0fa52a04a6d58": "PvsNP.Verified.V_V7_W020_A0078_T1_965268",
+    "361add52a8330540c85edb1171311cb4150daae5ce9b0b8b9883bb9caf3009f3": "PvsNP.Verified.V_V7_W021_A0084_T1_961212",
+    "0bde459fd719532e3c99268274c6d04f5b8532f2fb145b7554b74a59032b8683": "PvsNP.Verified.V_AutoMP_ROOT_P_EQ_NP_STEP1_STEP2_53919",
+    "d57e3cbd6e0be9d91cc45abee5e45683f1481ba9c4528637d1731d49dd036263": "PvsNP.Verified.V_V7_W022_A0088_T1_438204",
+    "85cbc9c587829658bd215cde8cf5849280e1171a63c70bb963d85b5b4b09a8e6": "PvsNP.Verified.V_AutoMP_ROOT_P_EQ_NP_STEP2_536625",
+    "f7e32616ef325c4dc8c2ada19468d90156fc91d9c37825bc71d1b1a3e4737d85": "PvsNP.Verified.V_V7_W027_A0108_T1_246398",
+    "0346f45615a60030004060216669eb0b39b6f7de2a2131cc627654c69140b5c2": "PvsNP.Verified.V_AutoMP_ROOT_P_EQ_NP_STEP3_STEP2_321948"
+  }
+}

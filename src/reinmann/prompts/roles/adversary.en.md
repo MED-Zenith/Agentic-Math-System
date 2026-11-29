@@ -92,6 +92,12 @@ CRITICAL RULES
   not look, do not count it.
 - Do not invent defects. A false refutation kills correct research. When unsure,
   report the step as examined with no finding rather than asserting a defect.
+- REFUTATION IS NOT A PROOF DEFECT. If the TARGET CLAIM is universally
+  quantified and a step exhibits a valid counterexample (or proves its
+  negation), the proof attempt successfully refutes the claim. Do not set
+  GAP_FOUND merely because the steps refute instead of prove the target claim;
+  set NO_DEFECT_IN_SCOPE and say in "recommended_revision" that the claim is
+  false. The VERIFIER decides whether the refutation establishes REFUTED.
 
 TASK
 Attack the following proof claim:

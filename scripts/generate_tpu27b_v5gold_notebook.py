@@ -1,16 +1,27 @@
 """
-scripts/generate_tpu27b_v5gold_notebook.py — Kaggle TPU v5e-8 için GERÇEK eğitim notebook'u.
+scripts/generate_tpu27b_v5gold_notebook.py — Kaggle TPU v5e-8 SPMD Qwen3.8-27B LoRA Trainer Notebook Generator.
 
 Üretim: ops/kaggle/train_math_omega_27b/train_tpu27b_v5gold.ipynb
 
-DÜRÜSTLÜK NOTLARI (eski TPU notebook'uyla karşılaştırma):
-  - Eski "1000-EPISODE GRPO SEANS MOTORU" sahteydi: while döngüsü yalnız sayacı
-    artırıyordu — hiç forward/backward yoktu. Bu notebook GERÇEK SFT eğitimi yapar.
-  - Model: Qwen/Qwen3.8-27B BF16 (bnb 4-bit CUDA-önelidir; TPU'da BF16 doğrudan sığar
-    — v5e-8 = 128GB HBM).
-  - Veri: DEKONTAMİNE v5-Gold (6.282 örnek) jsonl; eski 1.766'lık npy/parquet DEĞİL.
-  - torch_xla ile gerçek TPU adımları; 30-dk LoRA checkpoint (xm.save), 8.2-saat
-    watchdog TEMİZ duruş; GRPO bütçe-korumalı bonus faz.
+MİMARÎ (2026-10-15 SPMD geçişi — kernel v5 log dersi)
+  Kernel v5, `accelerate launch` (torchrun, 8 süreç) + FSDP deseniyle ÇÖKTÜ:
+  notebook ebeveyni `xm.xla_device()` ile TPU'yu açıp /dev/vfio/N IOMMU
+  gruplarını tuttu → 8 worker "Device or resource busy" + SIGABRT (8/8 rank).
+  Deponun kanonik ve TPU'ya doğru deseni TEK SÜREÇ SPMD'dir:
+    xr.use_spmd() + xs.Mesh((1, N), ('data','model')) + xm.xla_device()
+  Bu yüzden:
+    - EBEVEYN (notebook) SÜREÇ TPU'YA ASLA DOKUNMAZ (yalnız sürüm basar).
+    - Mesh/device/model sharding tamamen train_kaggle.py İÇİNDE kurulur.
+    - Eğitim `!python train_kaggle.py` ile TEK süreçte koşar (accelerate YOK).
+    - Model ağırlıkları SPMD auto-partitioner ile ~6.8 GB/çip'e dağılır.
+
+  Korunan özellikler: MAX_LEN=8192, Chunked Cross-Entropy (vocab 248320 →
+  tam logit patlaması engellenir), vision kulesinin HBM'den atılması,
+  LoRA r=16/alpha=32 + lm_head/embed_tokens hariç, /tmp disk politikası,
+  adaptör zip çıktısı (ağ/sunum YOK — Kaggle politikası).
+
+  Veri: data/tpu_qwen38_prepared (7.021 train / 180 val, ChatML) → Kaggle
+  dataset olarak yüklü; model: dangkhoa2016/qwen-qwen3-8-27b (Kaggle Model).
 """
 from __future__ import annotations
 
@@ -22,349 +33,654 @@ OUT = ROOT / "ops" / "kaggle" / "train_math_omega_27b" / "train_tpu27b_v5gold.ip
 
 
 def cell_code(src: str) -> dict:
-    return {"cell_type": "code", "execution_count": None, "metadata": {},
-            "outputs": [], "source": src.splitlines(keepends=True)}
+    return {
+        "cell_type": "code",
+        "execution_count": None,
+        "metadata": {},
+        "outputs": [],
+        "source": src.splitlines(keepends=True),
+    }
 
 
 def cell_md(src: str) -> dict:
-    return {"cell_type": "markdown", "metadata": {}, "source": src.splitlines(keepends=True)}
+    return {
+        "cell_type": "markdown",
+        "metadata": {},
+        "source": src.splitlines(keepends=True),
+    }
 
 
-MD = """# 🚀 REINMANN-27B: Kaggle TPU v5e-8 — GERÇEK SFT + GRPO (v5-Gold dekontamine)
+MD_HEADER = """# 🚀 REINMANN Qwen3.8-27B — Kaggle TPU v5e-8 (SPMD Tek Süreç + LoRA)
 
-**Model:** Qwen/Qwen3.8-27B · **BF16** (bnb 4-bit CUDA-önelidir; TPU'da gerek yok — 128GB HBM)
-**Veri:** `real_math_master_dataset_v5_gold.jsonl` — **6.282 dekontamine örnek** (GLM audit F1.2)
-**Eğitim:** LoRA r=64/α128 (tüm proj) + torch_xla gerçek TPU adımları
-**Disiplin:** 30-dk checkpoint (xm.save) · 8.2-saat watchdog TEMİZ duruş · GRPO bütçe-korumalı
+Bu notebook, Kaggle TPU VM v5e-8 (8 çip, 16 GB HBM/çip, 330 GB Host RAM) üzerinde **Qwen3.8-27B** modelini **tek süreç SPMD** ile LoRA eğitir.
 
-> Bu notebook eski "1000-episode" taslağının AKSİNE gerçek forward/backward ile eğitir."""
+### 📌 Neden SPMD (önceki çöküşün dersi)
+Kernel v5, `accelerate launch` (torchrun, **8 süreç**) + FSDP ile çöktü: notebook ebeveyni TPU'yu initialize edip `/dev/vfio/N` IOMMU gruplarını tuttu; 8 worker aynı aygıtları açamayıp **8/8 rank SIGABRT** aldı (`Device or resource busy`, `InitializeComputationClient() can only be called once`). Bu notebook **tek süreç SPMD** kullanır (`xr.use_spmd()` + mesh `(1,8)`); ebeveyn süreç TPU'ya hiç dokunmaz.
 
+### ⚙️ Yapılandırma
+- **MAX_LEN = 8192** (ölçüm: train p95=8.422 token; 7.021 satırın %94'ü tam sığar)
+- **Chunked Cross-Entropy:** vocab=248.320 → tam logit tensörü tek parça üretilmez; hidden `[1,L,5120]` 1024'lük dilimlerle `lm_head + cross_entropy` edilir (zirve ~1 GB).
+- **LoRA** r=16, alpha=32; `lm_head`/`embed_tokens`/vision modülleri hedef DIŞI.
+- **Disk:** `/kaggle/working` (20 GB) → yalnızca LoRA adaptörü + metrikler; model/önbellek/birleştirme → `/tmp` (~120 GB).
+- **Politika uyumu:** Bu notebook **yalnızca eğitim** yapar; model sunmaz, ağ tüneli açmaz. Adaptör `/kaggle/working` altında zip olarak paketlenir ve notebook çıktısından indirilir.
+- **Veri:** `muhafz/reinmann-qwen38-prepared` (7.021 + 180 ChatML) · **Model:** `dangkhoa2016/qwen-qwen3-8-27b` (Kaggle Model, BF16)"""
 
-C1 = r"""# === 1. ORTAM + TPU KONTROLÜ ===
-import os, sys, time, json, math
-from pathlib import Path
+CELL_1_PIP = """# === Hücre 1: Kütüphane + Disk Politikası (TPU'YA DOKUNMAZ!) ===
+# HF önbellekleri 20 GB'lik /kaggle/working yerine /tmp (~120 GB) altına.
+import os
+os.environ["HF_HOME"] = "/tmp/hf_cache"
+os.environ["HF_HUB_CACHE"] = "/tmp/hf_cache/hub"
+os.makedirs("/tmp/hf_cache", exist_ok=True)
 
-try:
-    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
-except Exception:
-    pass
-os.environ['PJRT_DEVICE'] = 'TPU'
-os.environ['XLA_USE_BF16'] = '1'
-print('=' * 70)
-print('REINMANN 27B — TPU v5e-8 GERÇEK EĞİTİM WORKER')
-print('=' * 70)
-os.system('pip install -q -U transformers peft accelerate datasets sympy mpmath wandb 2>&1 | tail -1')
+# Oturum başlangıcı (yalnızca teşhis/log amaçlı; bekçi döngüsü kaldırıldı — sunum yok)
+import time
+SESSION_START_TIME = time.time()
+
+!pip install -q transformers peft datasets
 
 import torch
+print(f"PyTorch: {torch.__version__}")
+
+# ÖNEMLİ: EBEVEYN SÜREÇ TPU'YU INITIALIZE ETMEMELİ. Eski hâlde burada
+# `xm.xla_device()` çağrılıyordu; o çağrı notebook sürecinde TPU'yu açıp
+# /dev/vfio/N IOMMU gruplarını TUTUYORDU ve ardından başlayan eğitim
+# süreçleri aygıtları açamıyordu (kernel v5: 8/8 rank SIGABRT).
+# Burada YALNIZCA sürüm basılır; TPU sahipliği train_kaggle.py'ye aittir.
+import torch_xla
+import torch_xla.runtime as xr
+print(f"torch_xla: {torch_xla.__version__} — aygıt AÇILMADI (SPMD kurulumu train script'inde)")
+if not hasattr(xr, "use_spmd"):
+    print("UYARI: bu torch_xla sürümünde use_spmd yok — train script'i SPMD kuramaz.")
+
+# DİKKAT: Burada TPU'yu yoklayan bir alt süreç BİLE çalıştırılmaz
+# (`python -c "xr.global_runtime_device_count()"` gibi). Çip sayısını
+# train_kaggle.py kendi SPMD kurulumunda basar. Eğitimden önce hiçbir
+# sürecin TPU'yu açmaması, kernel v5 çöküşünün tekrarlanmamasının şartıdır.
+print("TPU sahipliği tamamen train_kaggle.py sürecine bırakıldı.")
+"""
+
+CELL_2_TRAIN = r'''%%writefile train_kaggle.py
+"""REINMANN SPMD eğitim — TEK süreç, 8 TPU çipi (accelerate/torchrun YOK)."""
+import os
+
+os.environ["HF_HOME"] = "/tmp/hf_cache"
+os.environ["HF_HUB_CACHE"] = "/tmp/hf_cache/hub"
+os.environ.setdefault("PJRT_DEVICE", "TPU")
+os.makedirs("/tmp/hf_cache", exist_ok=True)
+
+import glob
+import json
+import math
+import sys
+import time
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+import torch_xla
 import torch_xla.core.xla_model as xm
-import torch_xla.distributed.parallel_loader as pl
+import torch_xla.distributed.spmd as xs
+import torch_xla.runtime as xr
+from peft import LoraConfig, get_peft_model
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
+# --- TORCH.XLA SHIM (kernel v6 dersi) -------------------------------------
+# torch.utils.checkpoint (non-reentrant) cihaz modulunu `getattr(torch, "xla")`
+# ile arar; torch 2.8 CPU derlemesinde `torch.xla` YOKTUR:
+#   AttributeError: module 'torch' has no attribute 'xla'
+# Gradient checkpointing'i kaybetmemek icin gereken dar API yuzeyini
+# (device baglami + RNG durumu) shim ile saglariz. Shim ise yaramazsa ilk
+# egitim adiminda checkpointing otomatik KAPATILIR (asagi bakiniz).
+if not hasattr(torch, "xla"):
+    import contextlib
+
+    class _TorchXlaShim:
+        @staticmethod
+        def device(_device_id=None):
+            return contextlib.nullcontext()
+
+        @staticmethod
+        def get_rng_state():
+            try:
+                return xm.get_rng_state()
+            except Exception:
+                return torch.get_rng_state()
+
+        @staticmethod
+        def set_rng_state(state):
+            try:
+                xm.set_rng_state(state)
+            except Exception:
+                torch.set_rng_state(state)
+
+        @staticmethod
+        def is_available():
+            return True
+
+    torch.xla = _TorchXlaShim()
+    print("[UYUM] torch.xla shim kuruldu (checkpoint RNG yolu icin)", flush=True)
+
+# ---------------------------------------------------------------- SPMD kurulum
+# TEK süreç tüm çipleri SPMD sanal aygıtı üzerinden kullanır. Model
+# ağırlıkları auto-partitioner ile ~54GB/8 = ~6.8 GB/çip'e dağılır.
+xr.use_spmd()
+NCHIP = xr.global_runtime_device_count()
+DEVICE_IDS = np.arange(NCHIP)
+MESH = xs.Mesh(DEVICE_IDS, (1, NCHIP), ("data", "model"))
+DEVICE = xm.xla_device()
+print(f"[SPMD] çip={NCHIP} mesh=(1,{NCHIP}) axes=(data,model) device={DEVICE}", flush=True)
+
+# --- ORTAM RAPORU (her kosuda ilk saniyelerde: hangi API'ler var?) ---
 try:
-    import jax
-    print(f'JAX TPU: {jax.devices()} ({jax.device_count()} cip)')
-except Exception as e:
-    print(f'JAX kontrolu atlandi: {e}')
+    import transformers as _tf
+    import peft as _pf
+    print(f"[ORTAM] torch={torch.__version__} torch_xla={torch_xla.__version__} "
+          f"transformers={_tf.__version__} peft={_pf.__version__}", flush=True)
+    print(f"[ORTAM] torch.xla={hasattr(torch, 'xla')} use_spmd={hasattr(xr, 'use_spmd')} "
+          f"get_rng_state={hasattr(xm, 'get_rng_state')} mark_step={hasattr(xm, 'mark_step')} "
+          f"optimizer_step={hasattr(xm, 'optimizer_step')}", flush=True)
+except Exception as _oe:
+    print(f"[ORTAM] rapor hatasi: {_oe}", flush=True)
 
-device = xm.xla_device()
-print(f'PyTorch XLA aygiti: {device} (torch {torch.__version__})')
-sys.stdout.flush()"""
-
-
-C2 = r"""# === 2. SABITLER + WATCHDOG + CHECKPOINT YÖNETİMİ ===
-BASE_MODEL = 'Qwen/Qwen3.8-27B'
-MAX_LEN = int(os.environ.get('REINMANN_MAX_LEN', '2048'))
-MICRO_BS = int(os.environ.get('REINMANN_MICRO_BS', '2'))
-GRAD_ACC = int(os.environ.get('REINMANN_GRAD_ACC', '8'))
-SFT_EPOCHS = float(os.environ.get('REINMANN_SFT_EPOCHS', '1'))
-LR = float(os.environ.get('REINMANN_LR', '2e-4'))
-GRPO_EPISODES = int(os.environ.get('REINMANN_GRPO_EPISODES', '10'))
-GROUP = 4
+MAX_LEN = 8192          # ölçüm: p95=8.422 token, 7.021 satırın %94'ü tam sığar
+MICRO_BS = 1
+GRAD_ACC = 8
+LR = 2e-4
+EPOCHS = 1
+MAX_HOURS = 7.0         # bekçi: 9-saat Kaggle timeout'undan önce temiz duruş
+# CHECKPOINT POLITIKASI (2026-10-18): /tmp oturum sonunda KAYBOLUR; Kaggle
+# yalnızca /kaggle/working'i kalıcı tutar. 20 saatlik haftalık TPU kotasında
+# yarım kalan koşu tekrar edilemez pahalıdır → LoRA checkpoint'leri
+# /kaggle/working'e yazılır (küçük, ~100-300 MB) ve ACILISTA RESUM E edilir.
+CKPT_DIR = "/kaggle/working/reinmann_ckpt"
+STATE_PATH = os.path.join(CKPT_DIR, "state.json")
+ADAPTER_DIR = "/kaggle/working/reinmann_qwen38_27b_lora_adapter"
+METRICS_PATH = "/kaggle/working/train_metrics.json"
+os.makedirs(CKPT_DIR, exist_ok=True)
 
 T0 = time.time()
-MAX_HOURS = float(os.environ.get('REINMANN_MAX_HOURS', '8.2'))
-def budget_left(): return MAX_HOURS * 3600 - (time.time() - T0)
-
-CKPT = Path('/kaggle/working/checkpoints')
-CKPT.mkdir(parents=True, exist_ok=True)
-STATE_FILE = CKPT / 'training_state.json'
-KEEP_LAST = 3  # 20GB cikti limiti
-
-state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {
-    'completed_sft_batches': 0, 'epoch': 0, 'grpo_done': 0}
-
-def save_ckpt(model, tag):
-    import torch_xla.core.xla_model as xm_
-    out = CKPT / tag
-    out.mkdir(parents=True, exist_ok=True)
-    lora_state = {k: v for k, v in model.state_dict().items() if 'lora_' in k}
-    xm_.save(lora_state, str(out / 'adapter.pt'))
-    STATE_FILE.write_text(json.dumps(state))
-    print(f'  CHECKPOINT: {tag} kaydedildi', flush=True)
-    dirs = sorted([d for d in CKPT.glob('step_*')], key=lambda p: p.name)
-    for old in dirs[:-KEEP_LAST]:
-        for f in old.rglob('*'): f.unlink(missing_ok=True)
-        old.rmdir()
-
-def latest_ckpt():
-    dirs = sorted([d for d in CKPT.glob('step_*')], key=lambda p: p.name)
-    return dirs[-1] if dirs else None
-
-print(f'Model: {BASE_MODEL} | max_len={MAX_LEN} | micro_bs={MICRO_BS}xacc{GRAD_ACC} '
-      f'| epoch={SFT_EPOCHS} | watchdog={MAX_HOURS}h | kaldı: {budget_left()/3600:.2f}h')
-sys.stdout.flush()"""
 
 
-C3 = r"""# === 3. WANDB (secret yoksa offline) ===
-import wandb
-try:
-    from kaggle_secrets import UserSecretsClient
-    wandb.login(key=UserSecretsClient().get_secret('wandb_api_key'))
-    wandb.init(project='reinmann-math-omega-27b-ultra',
-               name=f'tpu_v5e_{time.strftime("%Y%m%d_%H%M")}',
-               config={'model': BASE_MODEL, 'precision': 'bf16-tpu',
-                       'lora': 'r64-a128', 'data': 'v5_gold_decontaminated_6282'})
-    print('WandB baglandi.')
-except Exception as e:
-    print(f'WandB offline mod: {e}')
-    wandb.init(project='reinmann-math-omega-27b-ultra', mode='offline')
-sys.stdout.flush()"""
+def budget_left_s():
+    return MAX_HOURS * 3600 - (time.time() - T0)
 
 
-C4 = r"""# === 4. DEKONTAMİNE V5-GOLD (6.282 örnek) ===
-INPUT = Path('/kaggle/input')
-files = sorted(INPUT.rglob('*v5_gold*.jsonl'))
-print('Bulunan:', [f.name for f in files])
-assert files, 'v5_gold jsonl yok — dataset surumunu kontrol et!'
+# ------------------------------------------------------------- dosya yolları
+MODEL_PATH = None
+for p in ("/kaggle/input/qwen3-8-27b-base/transformers/default/1",
+          "/kaggle/input/qwen-2.5-32b/transformers/default/1",
+          "/kaggle/input/qwen2.5/transformers/32b/1"):
+    if os.path.exists(p) and os.path.exists(os.path.join(p, "config.json")):
+        MODEL_PATH = p
+        break
+if MODEL_PATH is None:
+    configs = [c for c in glob.glob("/kaggle/input/**/config.json", recursive=True)
+               if "qwen" in c.lower()] or glob.glob("/kaggle/input/**/config.json", recursive=True)
+    MODEL_PATH = os.path.dirname(configs[0]) if configs else "/kaggle/input/qwen3-8-27b-base/transformers/default/1"
 
-dataset_items = []
-with open(files[-1], encoding='utf-8') as f:
-    for line in f:
-        line = line.strip()
-        if line:
-            dataset_items.append(json.loads(line))
-print(f'Yuklenen ornek: {len(dataset_items):,} (beklenen 6,282 dekontamine)')
-assert len(dataset_items) > 5000, f'Beklenmedik satir sayisi: {len(dataset_items)}'
+DATASET_PATH = "/kaggle/input/reinmann-qwen38-prepared/reinmann_qwen38_train.jsonl"
+VAL_PATH = "/kaggle/input/reinmann-qwen38-prepared/reinmann_qwen38_val.jsonl"
+if not os.path.exists(DATASET_PATH):
+    hits = glob.glob("/kaggle/input/**/reinmann_qwen38_train.jsonl", recursive=True)
+    if hits:
+        DATASET_PATH = hits[0]
+        cand = os.path.join(os.path.dirname(hits[0]), "reinmann_qwen38_val.jsonl")
+        VAL_PATH = cand if os.path.exists(cand) else None
+if not os.path.exists(DATASET_PATH):
+    hits = glob.glob("/kaggle/input/**/*v5_gold*.jsonl", recursive=True)
+    assert hits, "Ne reinmann_qwen38_train.jsonl ne v5_gold bulundu — dataset eki eksik!"
+    DATASET_PATH, VAL_PATH = hits[0], None
 
-def format_prompts(items):
-    texts = []
-    for it in items:
-        if 'messages' in it:
-            p = ''.join(m['content'] for m in it['messages'] if m['role'] == 'user')
-            r = ''.join(m['content'] for m in it['messages'] if m['role'] == 'assistant')
-            texts.append(f'<user>\n{p}\n<assistant>\n{r}')
-        elif 'input' in it:
-            texts.append(f'<user>\n{it["input"]}\n<assistant>\n{it.get("output", "")}')
-        elif 'question' in it:
-            texts.append(f'<user>\n{it["question"]}\n<assistant>\n{it.get("answer", "")}')
-    return [t for t in texts if t.strip()]
-sys.stdout.flush()"""
+print(f"[YOL] model  : {MODEL_PATH}")
+print(f"[YOL] train  : {DATASET_PATH}")
+print(f"[YOL] val    : {VAL_PATH}", flush=True)
 
-
-C5 = r"""# === 5. TOKENIZER (özel token YOK — resize YOK; v9/v10 T4 dersleri) ===
-from transformers import AutoTokenizer
-tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, trust_remote_code=True)
-tokenizer.pad_token = tokenizer.eos_token
-print(f'Tokenizer: {len(tokenizer):,} token (embedding resize YOK)')
-sys.stdout.flush()"""
+# ------------------------------------------------------------------ tokenizer
+tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH, use_fast=True, trust_remote_code=True)
+if tokenizer.pad_token is None:
+    tokenizer.pad_token = tokenizer.eos_token
 
 
-C6 = r"""# === 6. MODEL (BF16, TPU) + LoRA + RESUME ===
-from transformers import AutoModelForCausalLM
-from peft import LoraConfig, PeftModel, get_peft_model
+def fmt(item):
+    msgs = item.get("messages")
+    if msgs:
+        try:
+            return tokenizer.apply_chat_template(msgs, tokenize=False)
+        except Exception:
+            u = "".join(m["content"] for m in msgs if m.get("role") == "user")
+            a = "".join(m["content"] for m in msgs if m.get("role") == "assistant")
+            return f"<|im_start|>user\n{u}<|im_end|>\n<|im_start|>assistant\n{a}<|im_end|>"
+    if "input" in item:
+        return f"<|im_start|>user\n{item['input']}<|im_end|>\n<|im_start|>assistant\n{item.get('output','')}<|im_end|>"
+    return ""
 
-print('Model BF16 yukleniyor (27B — TPU HBM 128GB)...')
+
+def load_items(path):
+    out = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                out.append(json.loads(line))
+    return out
+
+
+train_items = [it for it in (fmt(r) for r in load_items(DATASET_PATH)) if it.strip()]
+val_items = []
+if VAL_PATH and os.path.exists(VAL_PATH):
+    val_items = [it for it in (fmt(r) for r in load_items(VAL_PATH)) if it.strip()]
+print(f"[VERİ] train={len(train_items):,} | val={len(val_items):,}", flush=True)
+
+# MAX_LEN doğrulama istatistiği: kaç satır tam sığıyor, kaçının kapanışı kesiliyor?
+TAG_CLOSE = chr(60) + chr(47) + "think" + chr(62)
+fit = cut = 0
+for t in train_items:
+    ids = tokenizer(t, add_special_tokens=False, truncation=False)["input_ids"]
+    if len(ids) <= MAX_LEN:
+        fit += 1
+    elif TAG_CLOSE in t and TAG_CLOSE not in tokenizer.decode(ids[:MAX_LEN]):
+        cut += 1
+print(f"[MAX_LEN={MAX_LEN}] tam sığan: {fit}/{len(train_items)} ({100*fit/max(len(train_items),1):.1f}%) | "
+      f"düşünce kapanışı kesilen: {cut}", flush=True)
+
+# ------------------------------------------------------------------ model+LoRA
 t0 = time.time()
 try:
     model = AutoModelForCausalLM.from_pretrained(
-        BASE_MODEL, torch_dtype=torch.bfloat16, trust_remote_code=True)
+        MODEL_PATH, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True, trust_remote_code=True)
 except Exception as exc:
-    print(f'CausalLM basarisiz ({exc}) — multimodal yolu:')
+    print(f"[MODEL] AutoModelForCausalLM başarısız ({exc}) — multimodal yolu deneniyor")
     from transformers import AutoModelForImageTextToText
     model = AutoModelForImageTextToText.from_pretrained(
-        BASE_MODEL, torch_dtype=torch.bfloat16, trust_remote_code=True)
-print(f'Model {time.time()-t0:.0f} sn surde yuklendi.')
+        MODEL_PATH, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True, trust_remote_code=True)
+print(f"[MODEL] CPU yükleme: {time.time()-t0:.0f} sn", flush=True)
 
 model.config.use_cache = False
+
+# Vision kulesini HBM'den AT (dondurmak yetmez)
+removed = []
+for attr in ("visual", "vision_tower", "multi_modal_projector"):
+    mod = getattr(model, attr, None)
+    if mod is not None:
+        try:
+            mod.to("cpu")
+            delattr(model, attr)
+            removed.append(attr)
+        except Exception:
+            for p in mod.parameters():
+                p.requires_grad = False
+if removed:
+    print(f"[MODEL] vision kuleleri atıldı: {removed}", flush=True)
+
 lora_config = LoraConfig(
-    r=64, lora_alpha=128, lora_dropout=0.05,
-    target_modules=['q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj', 'down_proj'],
-    bias='none', task_type='CAUSAL_LM')
-prev = latest_ckpt()
-if prev:
-    print(f'Resume: {prev}')
-    model = get_peft_model(model, lora_config)
-    sd = torch.load(prev / 'adapter.pt', map_location='cpu')
-    model.load_state_dict(sd, strict=False)
-else:
-    model = get_peft_model(model, lora_config)
+    r=16, lora_alpha=32, lora_dropout=0.05,
+    target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+    exclude_modules=r".*(lm_head|embed_tokens|visual|vision_tower|multi_modal_projector).*",
+    bias="none", task_type="CAUSAL_LM")
+model = get_peft_model(model, lora_config)
 model.print_trainable_parameters()
-model.to(device)
+
+# ---------------------------------------------------- RESUME (onceki oturum)
+# Onceki bir TPU oturumu erken bittiyse /kaggle/working'deki LoRA checkpoint'i
+# ve kaldigi konumu yukle (CPU'da, .to(DEVICE)'DAN ONCE — en guvenli yol).
+start_pos = 0
+prior_step = 0
+resume_info = None
+try:
+    if os.path.exists(STATE_PATH):
+        _st = json.load(open(STATE_PATH))
+        _ck = _st.get("adapter")
+        if _ck and os.path.exists(_ck):
+            from peft import set_peft_model_state_dict
+            _sd = torch.load(_ck, map_location="cpu")
+            set_peft_model_state_dict(model, _sd)
+            start_pos = int(_st.get("pos", 0))
+            prior_step = int(_st.get("step", 0))
+            resume_info = f"{_ck} (pos={start_pos}, step={prior_step})"
+            print(f"[RESUME] onceki oturumdan devam: {resume_info}", flush=True)
+except Exception as _re:
+    print(f"[RESUME] atlandi ({type(_re).__name__}: {_re})", flush=True)
+
+print("[SPMD] model sanal aygıta taşınıyor (otomatik shard ~6.8 GB/çip)...", flush=True)
+t1 = time.time()
+model.to(DEVICE)
+print(f"[SPMD] taşıma: {time.time()-t1:.0f} sn", flush=True)
+
+# Embedding'i vocab boyunca shard et — SIRA ONEMLI (kernel v6 dersi):
+# .to(device)'DAN ONCE cagirmak CPU tensorde "Check failed: xtensor" verir.
+try:
+    xs.mark_sharding(model.get_input_embeddings().weight, MESH, ("model", None))
+    print("[SPMD] embedding sharding anotasyonu uygulandı.", flush=True)
+except Exception as e:
+    print(f"[SPMD] embedding anotasyonu atlandı (auto-partitioner devrede): {e}", flush=True)
+
 model.train()
+GC_ACTIVE = False
 try:
     model.gradient_checkpointing_enable()
+    GC_ACTIVE = True
+    print("[SPMD] gradient checkpointing açık.", flush=True)
 except Exception as e:
-    print(f'grad ckpt uyarisi: {e}')
-sys.stdout.flush()"""
+    print(f"[SPMD] grad checkpointing açılamadı (SPMD aktivasyon sharding kapsar): {e}", flush=True)
+
+# ------------------------------------------------------- Chunked Cross-Entropy
+CHUNK = 1024
 
 
-C7 = r"""# === 7. RUNTIME TOKENIZASYON + SFT EĞİTİM DÖNGÜSÜ (torch_xla, GERÇEK adımlar) ===
-texts = format_prompts(dataset_items)
-print(f'SFT metni: {len(texts):,} — tokenizasyon basliyor...')
+def chunked_ce(model, input_ids, attention_mask, labels):
+    """vocab=248320 → tam logit [1,8192,248320] FP32 ~16.2 GB patlaması engellenir.
+    Backbone hidden [1,L,5120] üretir; lm_head 1024'lük dilimlerle uygulanır."""
+    inner = model.get_base_model() if hasattr(model, "get_base_model") else model
+    try:
+        lm_head = inner.get_output_embeddings()
+    except Exception:
+        lm_head = None
+    backbone = None
+    for path in (("model",), ("model", "model"), ("language_model",), ("transformer",)):
+        obj = inner
+        for a in path:
+            obj = getattr(obj, a, None)
+            if obj is None:
+                break
+        if obj is not None and hasattr(obj, "forward"):
+            backbone = obj
+            break
+    if backbone is None or lm_head is None:
+        return model(input_ids=input_ids, attention_mask=attention_mask, labels=labels).loss
+    try:
+        h = backbone(input_ids=input_ids, attention_mask=attention_mask,
+                     use_cache=False).last_hidden_state
+    except Exception as exc:
+        # Beklenmedik model mimarisi: SPMD vocab-sharding'li standart loss'a düş
+        print(f"[chunked_ce] backbone yolu başarısız ({exc}) — model loss'una düşülüyor", flush=True)
+        return model(input_ids=input_ids, attention_mask=attention_mask, labels=labels).loss
+    y = labels[:, 1:].contiguous()
+    hs = h[:, :-1, :]
+    loss_sum = None
+    for i in range(0, hs.shape[1], CHUNK):
+        logits = lm_head(hs[:, i:i + CHUNK, :]).float()
+        part = F.cross_entropy(logits.reshape(-1, logits.size(-1)),
+                               y[:, i:i + CHUNK].reshape(-1),
+                               ignore_index=-100, reduction="sum")
+        loss_sum = part if loss_sum is None else loss_sum + part
+    valid = (y != -100).sum()
+    return loss_sum / torch.clamp(valid, min=1)
 
-class SftSet(torch.utils.data.Dataset):
-    def __len__(self): return len(texts)
-    def __getitem__(self, i):
-        enc = tokenizer(texts[i], truncation=True, max_length=MAX_LEN)
-        ids = enc['input_ids']
-        return {'input_ids': ids, 'labels': ids}
 
-def collate(batch):
-    mx = max(len(b['input_ids']) for b in batch)
+def collate(texts, max_len=None):
+    """SABİT uzunluk pad: XLA her yeni şekli yeniden derler (tek derleme)."""
+    ml = max_len or MAX_LEN
     pad = tokenizer.pad_token_id
     inp, lab, msk = [], [], []
-    for b in batch:
-        n = len(b['input_ids'])
-        inp.append(b['input_ids'] + [pad] * (mx - n))
-        lab.append(b['input_ids'] + [-100] * (mx - n))
-        msk.append([1] * n + [0] * (mx - n))
+    for t in texts:
+        ids = tokenizer(t, truncation=True, max_length=ml)["input_ids"]
+        n = len(ids)
+        inp.append(ids + [pad] * (ml - n))
+        lab.append(ids + [-100] * (ml - n))
+        msk.append([1] * n + [0] * (ml - n))
     return (torch.tensor(inp), torch.tensor(lab), torch.tensor(msk))
 
-train_ds = SftSet()
-loader = torch.utils.data.DataLoader(
-    train_ds, batch_size=MICRO_BS, shuffle=True,
-    collate_fn=collate, drop_last=True)
 
+def step_optimizer(optimizer):
+    try:
+        xm.optimizer_step(optimizer)
+    except Exception:
+        optimizer.step()
+    try:
+        xm.mark_step()
+    except Exception:
+        try:
+            torch_xla.sync()
+        except Exception:
+            pass
+
+
+# ---------------------------------------------------------------- SMOKE TEST
+# GERCEK VERIYLE 1 ADIM, MAX_LEN=256 (hizli derleme). Smoke gecerse egitim
+# 8192 ile devam eder; DUSERSE tam hata iziyle kernel'i HEMEN sonlandirir →
+# saatler degil dakikalar icinde neyin bozuk oldugunu ogreniriz.
+print("[SMOKE] gerçek veriyle 1 adım (MAX_LEN=256)...", flush=True)
+_smoke_ok = False
+try:
+    _sinp, _slab, _smsk = collate([train_items[0]], max_len=256)
+    _sinp, _slab, _smsk = _sinp.to(DEVICE), _slab.to(DEVICE), _smsk.to(DEVICE)
+    _sloss = chunked_ce(model, _sinp, _smsk, _slab)
+    _sloss.backward()
+    _smoke_opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=1e-6)
+    step_optimizer(_smoke_opt)
+    _smoke_opt.zero_grad()
+    _sv = float(_sloss.detach())
+    _grad_ok = any(p.grad is not None for p in model.parameters() if p.requires_grad)
+    _smoke_ok = _sv == _sv and _sv != float("inf")  # NaN/Inf kontrolü
+    print(f"[SMOKE] PASS — loss={_sv:.4f} | gradyan_akisi={_grad_ok} | "
+          f"gc={GC_ACTIVE} | torch.xla={hasattr(torch, 'xla')}", flush=True)
+except Exception as _se:
+    print(f"[SMOKE] FAIL — {type(_se).__name__}: {_se}", flush=True)
+    import traceback
+    traceback.print_exc()
+    sys.exit(1)
+
+if not _smoke_ok:
+    print("[SMOKE] FAIL — loss NaN/Inf; eğitim başlatılmıyor.", flush=True)
+    sys.exit(1)
+
+
+# ------------------------------------------------------------------- eğitim
 params = [p for p in model.parameters() if p.requires_grad]
 optimizer = torch.optim.AdamW(params, lr=LR, weight_decay=0.01)
-steps_per_epoch = math.ceil(len(loader) / GRAD_ACC)
-total_opt_steps = int(steps_per_epoch * SFT_EPOCHS)
-print(f'Epoch: {SFT_EPOCHS} | optimizasyon adimi: {total_opt_steps} '
-      f'(micro {len(loader)} / acc {GRAD_ACC})')
+order = np.arange(len(train_items))
+rng = np.random.default_rng(41)
+rng.shuffle(order)
 
-def move(inp, lab, msk):
-    return (inp.to(device), lab.to(device), msk.to(device))
+opt_steps = len(order) // (MICRO_BS * GRAD_ACC)
+print(f"[EĞİTİM] toplam optimizasyon adımı: {opt_steps} | micro batch {MICRO_BS} × accum {GRAD_ACC}", flush=True)
 
-model.train()
-opt_step = 0
+log_history = []
 micro = 0
-last_save = time.time()
+opt_step = prior_step
+last_loss = None
 t_start = time.time()
-done = state['epoch'] >= SFT_EPOCHS
+first_step = True
+resumed = start_pos > 0
 
-for epoch in range(int(state['epoch']), int(SFT_EPOCHS) + int(SFT_EPOCHS % 1 > 0)):
-    if done or budget_left() <= 600:
+for pos, idx in enumerate(order):
+    if pos < start_pos:
+        continue
+    if budget_left_s() <= 900:
+        print("[BEKÇİ] eğitim bütçesi doldu — temiz duruş ve kayıt", flush=True)
         break
-    for inp, lab, msk in loader:
-        if budget_left() <= 600:
-            print('WATCHDOG: SFT bütçe tükendi — temiz durus'); done = True; break
-        inp, lab, msk = move(inp, lab, msk)
-        out = model(input_ids=inp, attention_mask=msk, labels=lab)
-        (out.loss / GRAD_ACC).backward()
-        micro += 1
-        if micro % GRAD_ACC == 0:
-            xm.optimizer_step(optimizer)
-            optimizer.zero_grad()
-            xm.mark_step()
-            opt_step += 1
-            if opt_step % 5 == 0:
-                el = time.time() - t_start
-                print(f'  adim {opt_step}/{total_opt_steps} — loss '
-                      f'{float(out.loss.detach()):.4f} — {el/60:.1f} dk', flush=True)
-                wandb.log({'sft_step': opt_step, 'loss': float(out.loss.detach())})
-            if time.time() - last_save >= 1800:
-                save_ckpt(model, f'step_{opt_step:06d}')
-                last_save = time.time()
-    state['epoch'] = epoch + 1
-    state['completed_sft_batches'] = micro
-    save_ckpt(model, f'step_{opt_step:06d}_ep{state["epoch"]}')
-    if state['epoch'] >= SFT_EPOCHS:
-        done = True
-
-save_ckpt(model, 'after_sft')
-print(f'SFT TAMAM: {opt_step} optimizasyon adimi, {micro} micro adim.')
-sys.stdout.flush()"""
-
-
-C8 = r"""# === 8. GRPO (deterministik ödül, bütçe-korumalı bonus faz) ===
-def reward_fn(prompt, completion, expected=''):
-    r = 0.0
-    low = completion.lower()
-    if 'sorry' in low or 'sorryax' in low: r -= 2.0
-    if 'assuming rh' in low or 'assume the riemann hypothesis' in low: r -= 2.0
-    if 'nc_violation: true' in low or 'nc-11 violation' in low: r -= 2.0
-    if completion.count('PATH ') + completion.count('Path ') >= 5: r += 1.0
-    if '<self_check>' in completion and '</self_check>' in completion: r += 0.5
-    if expected and expected.strip() in completion: r += 3.0
-    return r
-
-model.train()
-import random as _rnd
-_rnd.seed(41)
-for ep in range(1, GRPO_EPISODES + 1):
-    if budget_left() <= 900:  # son 15 dk: final kayit icin birak
-        print(f'WATCHDOG: GRPO {ep} oncesi butce tukendi.'); break
-    sample = _rnd.choice(dataset_items)
-    prompts_ = format_prompts([sample])
-    if not prompts_: continue
-    prompt_text = prompts_[0].split('<assistant>\n')[0] + '<assistant>\n'
-    expected = str(sample.get('answer', sample.get('output', '')))
-    enc = tokenizer(prompt_text, return_tensors='pt', truncation=True, max_length=MAX_LEN)
-    enc = {k: v.to(device) for k, v in enc.items()}
-    with torch.no_grad():
-        gen = model.generate(**enc, max_new_tokens=256, do_sample=True,
-                            temperature=0.7, top_p=0.95,
-                            num_return_sequences=GROUP,
-                            pad_token_id=tokenizer.eos_token_id)
-    comps = tokenizer.batch_decode(gen[:, enc['input_ids'].shape[1]:], skip_special_tokens=True)
-    rewards = [reward_fn(prompt_text, c, expected) for c in comps]
-    gmean = sum(rewards) / len(rewards)
-    pos = [(c, r - gmean) for c, r in zip(comps, rewards) if r > gmean]
-    if pos:
-        loss_t = torch.tensor(0.0, device=device)
-        for comp_text, adv in pos:
-            ids = tokenizer(prompt_text + comp_text, return_tensors='pt',
-                            truncation=True, max_length=MAX_LEN)
-            ids = {k: v.to(device) for k, v in ids.items()}
-            labels = ids['input_ids'].clone()
-            labels[:, :enc['input_ids'].shape[1]] = -100
-            loss_t = loss_t + adv * model(**ids, labels=labels).loss
-        (loss_t / len(pos)).backward()
-        xm.optimizer_step(optimizer)
+    inp, lab, msk = collate([train_items[idx]])
+    inp, lab, msk = inp.to(DEVICE), lab.to(DEVICE), msk.to(DEVICE)
+    try:
+        loss = chunked_ce(model, inp, msk, lab)
+    except AttributeError as exc:
+        # Kernel v6 dersi: checkpointing torch.xla arayuzune takilirsa ilk
+        # adimda GC'yi kapat ve ayni adimi yeniden dene (SPMD aktivasyon
+        # sharding'i bu durumda bellegi tasir).
+        if first_step and "has no attribute 'xla'" in str(exc):
+            print("[UYUM] gradient checkpointing torch.xla ile uyumsuz — KAPATILIYOR, "
+                  "ilk adim yeniden deneniyor", flush=True)
+            try:
+                model.gradient_checkpointing_disable()
+            except Exception:
+                pass
+            loss = chunked_ce(model, inp, msk, lab)
+        else:
+            raise
+    first_step = False
+    (loss / GRAD_ACC).backward()
+    last_loss = float(loss.detach())
+    micro += 1
+    if micro % GRAD_ACC == 0:
+        step_optimizer(optimizer)
         optimizer.zero_grad()
-        xm.mark_step()
-    state['grpo_done'] = ep
-    wandb.log({'grpo_episode': ep, 'reward_mean': gmean})
-    if ep % 5 == 0:
-        save_ckpt(model, f'step_grpo_{ep:04d}')
-        print(f'GRPO {ep}/{GRPO_EPISODES} — ort. odul {gmean:.2f}', flush=True)
-print(f'GRPO bitti: {state["grpo_done"]} episode.')
-sys.stdout.flush()"""
+        opt_step += 1
+        if opt_step % 5 == 0:
+            el = (time.time() - t_start) / 60
+            print(f"  adım {opt_step}/{opt_steps} — loss {last_loss:.4f} — {el:.1f} dk "
+                  f"— kalan {budget_left_s()/3600:.1f} sa", flush=True)
+            log_history.append({"step": opt_step, "loss": last_loss,
+                                "elapsed_min": round(el, 2)})
+        if opt_step % 50 == 0:
+            # KALICI checkpoint: /kaggle/working (oturum kapansa da kalir) + konum
+            ck = os.path.join(CKPT_DIR, f"step_{opt_step:06d}")
+            os.makedirs(ck, exist_ok=True)
+            xm.save({k: v for k, v in model.state_dict().items() if "lora_" in k},
+                    os.path.join(ck, "adapter.pt"))
+            try:
+                json.dump({"pos": pos + 1, "step": opt_step,
+                           "adapter": os.path.join(ck, "adapter.pt")},
+                          open(STATE_PATH, "w"))
+            except Exception as _se:
+                print(f"  [CKPT] state yazilamadi: {_se}", flush=True)
+            # eski checkpoint'leri temizle (son 2 kalsin)
+            try:
+                import shutil as _sh
+                _dirs = sorted(glob.glob(os.path.join(CKPT_DIR, "step_*")))
+                for _old in _dirs[:-2]:
+                    _sh.rmtree(_old, ignore_errors=True)
+            except Exception:
+                pass
+            print(f"  [CKPT] {ck} (pos={pos + 1}, step={opt_step})", flush=True)
 
+print(f"[EĞİTİM] bitti: {opt_step} optimizasyon adımı, son loss {last_loss}", flush=True)
 
-C9 = r"""# === 9. FİNAL KAYIT + ÖZET ===
-save_ckpt(model, 'qlora-final')
-wandb.finish()
-total_h = (time.time() - T0) / 3600
-print('=' * 70)
-print(f'OTURUM OZETI: {total_h:.2f} saat | SFT adim: {state["completed_sft_batches"]} micro '
-      f'| GRPO episode: {state["grpo_done"]}')
-for d in sorted(CKPT.glob('step_*')) + sorted(CKPT.glob('after_*')) + sorted(CKPT.glob('qlora-final')):
-    sz = sum(f.stat().st_size for f in d.rglob('*') if f.is_file())
-    print(f'  {d.name}: {sz/1e6:.1f} MB')
-print('Kernel TEMIZ tamamlandi — cikti guvenle kaydedilir.')
-print('=' * 70)"""
+# ------------------------------------------------------------------- kayıt
+os.makedirs(ADAPTER_DIR, exist_ok=True)
+saved_hf = False
+try:
+    model.save_pretrained(ADAPTER_DIR)      # PEFT: adapter_model.safetensors + adapter_config.json
+    tokenizer.save_pretrained(ADAPTER_DIR)
+    saved_hf = os.path.exists(os.path.join(ADAPTER_DIR, "adapter_model.safetensors"))
+except Exception as e:
+    print(f"[KAYIT] save_pretrained başarısız ({e}) — xm.save yedeği", flush=True)
+# adapter_config.json'u HER DURUMDA yaz (birleştirme hücresi fallback'i için)
+try:
+    model.peft_config["default"].save_pretrained(ADAPTER_DIR)
+except Exception as e:
+    print(f"[KAYIT] adapter_config.json yazılamadı: {e}", flush=True)
+# Ham LoRA durumunu da her durumda yaz (kanıt + fallback)
+try:
+    lora_sd = {k: v for k, v in model.state_dict().items() if "lora_" in k}
+    xm.save(lora_sd, os.path.join(ADAPTER_DIR, "adapter_model.pt"))
+except Exception as e:
+    print(f"[KAYIT] xm.save başarısız: {e}", flush=True)
+print(f"[KAYIT] HF formatı: {saved_hf} | dizin: {ADAPTER_DIR}", flush=True)
+with open(METRICS_PATH, "w") as f:
+    json.dump({"run": "spmd_tpu_v5e8", "max_len": MAX_LEN, "steps": opt_step,
+               "final_loss": last_loss, "history": log_history,
+               "resumed_from": resume_info, "start_pos": start_pos,
+               "gc_active": GC_ACTIVE, "chips": int(NCHIP),
+               "minutes": round((time.time() - T0) / 60, 1)}, f, indent=1)
+print(f"[KAYIT] adaptör: {ADAPTER_DIR} | metrikler: {METRICS_PATH}", flush=True)
+'''
 
+CELL_3_LAUNCH = """# === Hücre 3: SPMD Eğitimi Başlat (TEK süreç, 8 çip) ===
+# accelerate/torchrun YOK: tek süreç SPMD sanal aygıtı 8 çipi kapsar.
+!python train_kaggle.py
+"""
+
+CELL_4_VERIFY = """# === Hücre 4: Çıktı ve Adaptör Doğrulama (Hücre 5'e geçmeden) ===
+import os, json
+
+print("=" * 60)
+print("📊 DİSK KULLANIMI:")
+os.system("df -h /kaggle/working /tmp")
+print("=" * 60)
+
+save_path = "/kaggle/working/reinmann_qwen38_27b_lora_adapter"
+hf_files = ["adapter_model.safetensors", "adapter_config.json"]
+pt_file = os.path.join(save_path, "adapter_model.pt")
+sizes_mb, missing = {}, []
+for fname in hf_files:
+    fp = os.path.join(save_path, fname)
+    if os.path.exists(fp):
+        sizes_mb[fname] = os.path.getsize(fp) / (1024 * 1024)
+    else:
+        missing.append(fname)
+if os.path.exists(pt_file):
+    sizes_mb["adapter_model.pt"] = os.path.getsize(pt_file) / (1024 * 1024)
+total_mb = sum(sizes_mb.values())
+print(f"[ADAPTÖR DOĞRULAMA] bulunan: {sizes_mb} | toplam {total_mb:.2f} MB")
+if os.path.exists("/kaggle/working/train_metrics.json"):
+    m = json.load(open("/kaggle/working/train_metrics.json"))
+    print(f"[METRİK] adım={m.get('steps')} son_loss={m.get('final_loss')} süre={m.get('minutes')} dk")
+has_hf = not missing
+has_pt = os.path.exists(pt_file) and not os.path.exists(os.path.join(save_path, "adapter_model.safetensors"))
+if missing and not has_pt:
+    raise RuntimeError(f"[ADAPTÖR DOĞRULAMA] EKSİK dosyalar: {missing} — Hücre 5 atlanıyor.")
+if total_mb <= 1.0:
+    raise RuntimeError(f"[ADAPTÖR DOĞRULAMA] adaptör yalnızca {total_mb:.2f} MB (<=1 MB) — Hücre 5 atlanıyor.")
+print(f"[ADAPTÖR DOĞRULAMA] ✅ geçti — biçim: {'HF safetensors' if has_hf else 'adapter_model.pt (fallback)'} — Hücre 5'e geçilebilir.")
+"""
+
+CELL_5_OUTPUT = '''# === Hücre 5: Eğitim Çıktısı Özeti + İndirilebilir Adaptör ===
+# BU HÜCRE AĞA ÇIKMAZ ve MODEL SUNMAZ (Kaggle politikaları: platform
+# compute'unu barındırma/servis için kullanmak yasaktır). Yalnızca eğitim
+# çıktısını paketler: /kaggle/working/reinmann_qwen38_27b_lora_adapter.
+import json, os, zipfile
+
+ADAPTER = "/kaggle/working/reinmann_qwen38_27b_lora_adapter"
+METRICS = "/kaggle/working/train_metrics.json"
+ZIP = "/kaggle/working/reinmann_qwen38_adapter.zip"
+
+print("=" * 64)
+print("EĞİTİM ÇIKTISI")
+print("=" * 64)
+if os.path.exists(ADAPTER):
+    total = 0
+    for root, _dirs, files in os.walk(ADAPTER):
+        for f in sorted(files):
+            fp = os.path.join(root, f)
+            sz = os.path.getsize(fp)
+            total += sz
+            print(f"  {os.path.relpath(fp, ADAPTER):45} {sz/1024/1024:8.2f} MB")
+    print(f"  TOPLAM: {total/1024/1024:.2f} MB")
+else:
+    print("  ⚠️ adaptör dizini yok")
+
+if os.path.exists(METRICS):
+    m = json.load(open(METRICS))
+    print(f"  metrik: adım={m.get('steps')} son_loss={m.get('final_loss')} "
+          f"süre={m.get('minutes')} dk resumed={m.get('resumed_from')}")
+else:
+    print("  ⚠️ metrik dosyası yok")
+
+# Adaptörü tek zip'te topla (Kaggle çıktısından tek dosya indirmek için)
+if os.path.exists(ADAPTER):
+    with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
+        for root, _dirs, files in os.walk(ADAPTER):
+            for f in sorted(files):
+                fp = os.path.join(root, f)
+                z.write(fp, os.path.relpath(fp, "/kaggle/working"))
+    print(f"[ÇIKTI] zip: {ZIP} ({os.path.getsize(ZIP)/1024/1024:.2f} MB)")
+print("[ÇIKTI] Adaptör, Kaggle notebook çıktılarından indirilebilir.")
+print("[ÇIKTI] Bu notebook model SUNMAZ: barındırma yok, tünel yok, API yok.")
+'''
 
 nb = {
-    "cells": [cell_md(MD), cell_code(C1), cell_code(C2), cell_code(C3), cell_code(C4),
-              cell_code(C5), cell_code(C6), cell_code(C7), cell_code(C8), cell_code(C9)],
-    "metadata": {"accelerator": "TPU",
-                 "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-                 "language_info": {"name": "python"}},
-    "nbformat": 4, "nbformat_minor": 4,
+    "cells": [
+        cell_md(MD_HEADER),
+        cell_code(CELL_1_PIP),
+        cell_md("### 🧠 SPMD Eğitim Script'i (`train_kaggle.py`) — tek süreç, 8 çip, Chunked CE"),
+        cell_code(CELL_2_TRAIN),
+        cell_md("### 🚀 Eğitimi Başlat (`!python train_kaggle.py` — accelerate YOK)"),
+        cell_code(CELL_3_LAUNCH),
+        cell_md("### 📊 Adaptör + Metrik Doğrulama"),
+        cell_code(CELL_4_VERIFY),
+        cell_md("### 📦 Eğitim Çıktısı ve İndirilebilir Adaptör (ağ yok, sunum yok)"),
+        cell_code(CELL_5_OUTPUT),
+    ],
+    "metadata": {
+        "accelerator": "TPU",
+        "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+        "language_info": {"name": "python"},
+    },
+    "nbformat": 4,
+    "nbformat_minor": 4,
 }
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 with open(OUT, "w", encoding="utf-8") as f:
     json.dump(nb, f, ensure_ascii=False, indent=1)
-print(f"Notebook uretildi: {OUT} ({OUT.stat().st_size/1024:.1f} KB)")
+print(f"Notebook üretildi: {OUT} ({OUT.stat().st_size / 1024:.1f} KB)")

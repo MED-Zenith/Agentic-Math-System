@@ -1,0 +1,14 @@
+{
+  "id": "muhafz/eye-sharpv1-pro-qwen25-math7b-aime-eval",
+  "title": "EYE-SharpV1 Pro Qwen25 Math7B AIME Eval",
+  "code_file": "aime_2024_eval.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [],
+  "kernel_sources": [],
+  "competition_sources": []
+}

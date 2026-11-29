@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "envelope": {
     "event_id": "uuid4, dedup anahtari; teslim en-az-bir kez",
     "event_type": "E:*",
@@ -7,7 +7,7 @@
     "aggregate_id": "yazilacak N:* kimlik",
     "aggregate_version": "monoton artan, ayni aggregate icin 1,2,3...",
     "causation_id": "bu olayi doguran onceki olayin event_id'si",
-    "correlation_id": "araştırma hattı kimliği",
+    "correlation_id": "araÅŸtÄ±rma hattÄ± kimliÄŸi",
     "actor": {
       "role": "R:*",
       "agent_id": "A-1842",
@@ -96,6 +96,22 @@
     { "id": "E:MetricSampleRecorded",     "emits": ["METRICS_COLLECTOR"],         "handles": ["GRAPH_WRITER"] },
     { "id": "E:HealthIncidentRaised",     "emits": ["METRICS_COLLECTOR"],         "handles": ["POLICY_ENGINE", "REPORTER"] },
     { "id": "E:CanaryClaimInjected",      "emits": ["FLYWHEEL_PIPELINE"],          "handles": ["GRAPH_WRITER"] },
-    { "id": "E:CanaryVerdictRecorded",    "emits": ["R:*"],                       "handles": ["METRICS_COLLECTOR"] }
+    { "id": "E:CanaryVerdictRecorded",    "emits": ["R:*"],                       "handles": ["METRICS_COLLECTOR"] },
+    { "id": "E:TaskAllocated", "emits": ["R:ORCHESTRATOR"], "handles": ["RESOURCE_SCHEDULER", "GRAPH_WRITER"] },
+    { "id": "E:PriorityChanged", "emits": ["R:ORCHESTRATOR"], "handles": ["RESOURCE_SCHEDULER", "GRAPH_WRITER"] },
+    { "id": "E:BranchThrottled", "emits": ["R:ORCHESTRATOR"], "handles": ["RESOURCE_SCHEDULER", "GRAPH_WRITER"] },
+    { "id": "E:BranchResumed", "emits": ["R:ORCHESTRATOR"], "handles": ["RESOURCE_SCHEDULER", "GRAPH_WRITER"] },
+    { "id": "E:VerifierTriggered", "emits": ["R:ORCHESTRATOR"], "handles": ["GRAPH_WRITER"] },
+    { "id": "E:ProgressSummarized", "emits": ["R:REPORTER", "R:RESEARCHER"], "handles": ["GRAPH_WRITER", "METRICS_COLLECTOR"] },
+    { "id": "E:FailurePatternRecorded", "emits": ["R:REPORTER", "R:RESEARCHER", "R:LIBRARY_CURATOR"], "handles": ["GRAPH_WRITER"] },
+    { "id": "E:SubproofsMerged", "emits": ["R:REPORTER"], "handles": ["GRAPH_WRITER"] },
+    { "id": "E:PartialResultPackaged", "emits": ["R:REPORTER"], "handles": ["GRAPH_WRITER"] },
+    { "id": "E:LeadDiscovered", "emits": ["R:RESEARCHER"], "handles": ["GRAPH_WRITER"] },
+    { "id": "E:CounterexampleCandidateFound", "emits": ["R:EXPERIMENTALIST"], "handles": ["GRAPH_WRITER"] },
+    { "id": "E:LemmaIndexed", "emits": ["R:LIBRARY_CURATOR"], "handles": ["GRAPH_WRITER"] },
+    { "id": "E:TechniqueExtracted", "emits": ["R:LIBRARY_CURATOR"], "handles": ["GRAPH_WRITER"] },
+    { "id": "E:TrainingPairQueued", "emits": ["R:LIBRARY_CURATOR"], "handles": ["FLYWHEEL_PIPELINE", "GRAPH_WRITER"] },
+    { "id": "E:TrainingPairRejected", "emits": ["R:LIBRARY_CURATOR"], "handles": ["FLYWHEEL_PIPELINE", "GRAPH_WRITER"] }
+
   ]
 }

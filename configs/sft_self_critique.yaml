@@ -1,0 +1,41 @@
+# configs/sft_self_critique.yaml — Phase 2: Self-Critique & Negative Control Reflection
+model: checkpoints/phase1_path_exploration
+base_model_family: qwen_hybrid_deltanet
+
+data:
+  self_critique_examples: data/self_critique_8k.jsonl
+  adversary_examples: data/adversary_examples_5k.jsonl
+  reflection_loops: data/reflection_loops_5k.jsonl
+
+training:
+  method: lora
+  lora:
+    r: 64
+    alpha: 128
+    dropout: 0.05
+    target_modules: all_linear
+  learning_rate: 1e-4
+  epochs: 2
+  batch_size: 32
+  gradient_accumulation_steps: 2
+  sequence_length: 16384
+  precision: bf16
+  gradient_checkpointing: true
+  warmup_ratio: 0.05
+  lr_scheduler_type: cosine
+
+format: self_critique_v1
+
+self_critique_parameters:
+  mandatory_nc_audit: true
+  critique_markers:
+    - "<self_check>"
+    - "</self_check>"
+  adversarial_linter_checks:
+    - NC-1_TO_NC-16
+    - implicit_rh_assumption
+    - domain_boundary_violation
+    - circular_dependency
+
+output: checkpoints/phase2_self_critique
+checkpoint_interval_minutes: 30

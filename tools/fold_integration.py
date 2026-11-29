@@ -159,7 +159,11 @@ check("INV-10 eksik kapsami REDDETTI (dogru davranis)", len(inv10) == 1,
 # Ikisi de eskiden tek blokta test ediliyordu ve (b) yanlis geciyordu.
 from reinmann.graph.fold import MACHINE
 
-tam_kapsam = {"classes_attempted": sorted(MACHINE), "steps_examined": 12}
+tam_kapsam = {
+    "classes_attempted": sorted(MACHINE),
+    "steps_examined": 12,
+    "boundary_cases_tested": 2,
+}
 
 # (a) bulgu YOK
 adata_clean = dict(adata)

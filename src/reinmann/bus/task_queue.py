@@ -92,17 +92,21 @@ class TaskQueue:
     def pop_task(self, role: str, worker_id: str | None = None) -> Task | None:
         with self._lock:
             q = self._queues.get(role, [])
+            frozen_skipped: list[Task] = []
+            selected: Task | None = None
             while q:
                 task = heapq.heappop(q)
                 if task.status == TaskStatus.FROZEN:
-                    # Dondurulmuş görevi geri koy ve None dön
-                    heapq.heappush(q, task)
-                    return None
+                    frozen_skipped.append(task)
+                    continue
                 if task.status == TaskStatus.PENDING:
                     task.status = TaskStatus.IN_PROGRESS
                     task.assigned_worker = worker_id
-                    return task
-            return None
+                    selected = task
+                    break
+            for ft in frozen_skipped:
+                heapq.heappush(q, ft)
+            return selected
 
     def complete_task(self, task_id: str) -> None:
         with self._lock:

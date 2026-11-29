@@ -1,6 +1,0 @@
-=== STDOUT (2 chars) ===
-
-
-
-=== STDERR (0 chars) ===
-

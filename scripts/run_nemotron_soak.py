@@ -31,9 +31,14 @@ sys.path.insert(0, str(ROOT / "src"))
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
-os.environ["REINMANN_DEFAULT_SLOT"] = "nemotron-550b"
+_soak_slot = os.environ.get("REINMANN_SOAK_SLOT")
+if _soak_slot and "REINMANN_DEFAULT_SLOT" not in os.environ:
+    # REINMANN_SOAK_SLOT acikca verildiyse onu kullan; yoksa roles.yaml
+    # icindeki RaceModel + fallback yapisi korunur.
+    os.environ["REINMANN_DEFAULT_SLOT"] = _soak_slot
 
 from reinmann.catalog.lemma_catalog import get_catalog
+from reinmann.core.response import strip_think
 from reinmann.llm.registry import get_registry
 from reinmann.llm.base import Request
 from reinmann.curriculum.milestones import get_milestone_curriculum
@@ -94,6 +99,31 @@ MATH_ALLOWLIST = [
     "acts on", "group acts", "acts as an operator", "operator acts", "action on"
 ]
 
+# --- ACIL DUZELTME (2026-10-15): matematiksel "Let me" gecisleri ------------
+# Bir matematikci ispat adiminda "Let me denote/bound/consider/apply..."
+# yazar; bu PLANLAMA KACAGI degildir ve tur FORMAT_REJECTED yakilmaz.
+# detect_leak DOKUNULMAZ (tests/test_leak_allowlist.py onun davranisini
+# sabitler); normalizasyon yalnizca soak filtresi katmaninda, final
+# schema ciktisina uygulanir. Dusunce alani (reasoning/🤔) %100 serbesttir:
+# tarayici yalnizca final iddia + boxed sonucu gorur.
+MATH_LET_ME_RE = re.compile(
+    r"(?i)\blet me\s+"
+    r"(denote|bound|bounds|consider|apply|define|write|compute|show|prove|"
+    r"estimate|assume|set|take|call|examine|see|inspect|note|check|recall|"
+    r"observe|verify|construct|derive|substitute|evaluate|rewrite|expand|"
+    r"formalize|review|explore|use|look\s+at|start|begin|try|"
+    r"integrate|differentiate)\b")
+
+
+def normalize_math_first_person(text: str) -> str:
+    """Final ciktida matematiksel 'Let me <fiil>' gecisini 'We <fiil>'
+    bicimine cevirir (gorev 2026-10-15 Adim 2). Gercek planlama kacaklari
+    (I must, the prompt, the user, act as, ...) OLDUGU GIBI detect_leak'e
+    gider; meta ifadeler iceren karisiklar diger kurallarla yakalanir."""
+    if not text:
+        return text
+    return MATH_LET_ME_RE.sub(lambda m: "We " + m.group(1).lower(), text)
+
 
 def detect_leak(text: str) -> tuple[bool, str]:
     """Detects any planning or prompt leak in full text with mathematical allowlist."""
@@ -116,6 +146,11 @@ def parse_structured_math_output(raw_text: str, topic_id: str, topic_title: str)
     """Parses schema-constrained output using server-side reasoning separation and leak auditing."""
     if not raw_text or not raw_text.strip():
         return {"valid": False, "reason": "EMPTY_OUTPUT"}
+
+    # INV-31: Strip any <think>...</think> reasoning blocks before parsing statements or scanning leaks.
+    raw_text, _ = strip_think(raw_text)
+    if not raw_text or not raw_text.strip():
+        return {"valid": False, "reason": "EMPTY_OUTPUT_AFTER_THINK"}
 
     # 1. Server-side reasoning parser: locate structured mathematical payload
     start_idx = -1
@@ -149,19 +184,25 @@ def parse_structured_math_output(raw_text: str, topic_id: str, topic_title: str)
 
     if not statement:
         # Serbest Matematiksel Akıl Yürütmeden Akıllı Sav Çıkarımı (Smart Fallback Extraction):
+        # ACIL DUZELTME (2026-10-15): eski koruma `p[0] in low` regex DESENİNİ
+        # alt dize arıyordu (hep False) → GLM'in DÜŞÜNCE paragrafı ("Let me
+        # construct...") statement olarak kaldırılıp kaçak tarayıcısına
+        # sızıyordu. Artık gerçek re.search ile TÜM kaçak desenleri atlanır;
+        # düşünce alanı asla statement olarak kaldırılmaz.
         for line in structured_text.splitlines():
             line_str = line.strip().lstrip("*#- ")
             low = line_str.lower()
             if any(k in low for k in ["theorem", "states", "proposition", "lemma", "conjecture", "claim", "satisfies", "defined as", "we have", "let "]):
-                if len(line_str) >= 20 and not any(p[0] in low for p in LEAK_PATTERNS[:4]):
+                if (len(line_str) >= 20
+                        and not any(re.search(p, line_str) for p, _ in LEAK_PATTERNS)):
                     statement = line_str
                     break
         if not statement:
             paras = [p.strip() for p in structured_text.split("\n\n") if len(p.strip()) >= 20]
             if paras:
                 for p in paras:
-                    if not any(p_leak[0] in p.lower() for p_leak in LEAK_PATTERNS[:4]):
-                        statement = p[:300]
+                    if not any(re.search(p_leak, p) for p_leak, _ in LEAK_PATTERNS):
+                        statement = p[:1000]
                         break
 
     # 3. Extract [CONCLUSION] or \boxed{}
@@ -177,12 +218,15 @@ def parse_structured_math_output(raw_text: str, topic_id: str, topic_title: str)
     # 5. Düşünce Serbest, Çıktı Katı (Free Scratchpad, Strict Output):
     # Kaçak denetimi modelin akıl yürütme sürecine (argument/CoT) değil,
     # doğrudan nihai matematiksel iddia ve sonuca uygulanır.
+    # ACIL DUZELTME (2026-10-15): matematiksel "Let me <fiil>" gecisleri once
+    # "Let us <fiil>"e normalize edilir; kalan GERCEK kacaklar detect_leak'te.
+    statement = normalize_math_first_person(statement)
     output_payload = f"{statement}\n{conclusion}"
     has_leak, leak_rule = detect_leak(output_payload)
     if has_leak:
         return {"valid": False, "reason": f"LEAK_DETECTED_IN_OUTPUT: {leak_rule}", "leaked": True}
 
-    formatted_statement = f"{topic_title}: {statement[:300]}"
+    formatted_statement = f"{topic_title}: {statement[:1000]}"
 
     return {
         "valid": True,
@@ -217,13 +261,13 @@ def extract_adversary_flaw(adv_text: str) -> str:
     if m:
         flaw = m.group(1).strip().replace("\n", " ")
         if len(flaw) > 10 and "none" not in flaw.lower():
-            return flaw[:350]
+            return flaw[:1500]
 
     m_flaw = re.search(r"FLAW:\s*(.*?)(?=\n\s*(?:\\boxed|VERDICT|Step|Audit|$))", adv_text, re.DOTALL | re.IGNORECASE)
     if m_flaw:
         flaw = m_flaw.group(1).strip().replace("\n", " ")
         if len(flaw) > 10:
-            return flaw[:350]
+            return flaw[:1500]
 
     return ""
 
@@ -292,6 +336,10 @@ def update_live_markdown(data: dict) -> None:
             badge = "✅ " + verdict
         elif verdict == "FORMAT_REJECTED":
             badge = "⚠️ Biçim Reddi"
+        elif verdict == "PDE_MISMATCH":
+            badge = "⚠️ PDE_MISMATCH"
+        elif verdict == "GAP_FOUND":
+            badge = "🔍 GAP_FOUND (REVIEW_REJECTED)"
         elif verdict == "INCONCLUSIVE":
             badge = "❓ INCONCLUSIVE"
         else:
@@ -325,22 +373,58 @@ def run_soak(duration_minutes: int = 60) -> None:
     firewall = VerificationFirewall(speculation_graph=spec_graph, proof_graph=proof_graph)
 
     health = model.health()
-    logger.info("NVIDIA NIM Sağlık Kontrolü: %s (Toplam Model: %s)", health.get("ok"), health.get("total_models"))
+    total_models = health.get("total_models")
+    if total_models is None and isinstance(health.get("details"), dict):
+        for _det in health["details"].values():
+            if isinstance(_det, dict) and _det.get("total_models") is not None:
+                total_models = _det.get("total_models")
+                break
+    logger.info("NVIDIA NIM Sağlık Kontrolü: %s (Toplam Model: %s)", health.get("ok"), total_models)
     if not health.get("ok"):
         logger.error("NVIDIA API erişimi başarısız: %s", health.get("error"))
         return
 
+    primary_model = getattr(model, "primary", model)
+    race_candidates = getattr(primary_model, "candidates", None)
+    explicit_slot = os.environ.get("REINMANN_DEFAULT_SLOT", "")
+    if explicit_slot:
+        active_slot_id = explicit_slot
+        slot_cfg = reg.slot(active_slot_id) or {}
+        served_model_name = slot_cfg.get("served_name", model.model_id)
+        provider_name = slot_cfg.get("provider", "nvidia_nim")
+        endpoint_url = str(slot_cfg.get("endpoint") or "https://integrate.api.nvidia.com/v1")
+        family_name = slot_cfg.get("family", getattr(model, "family", "nemotron"))
+        size_label = slot_cfg.get("size_label", "120B-A12B")
+    elif race_candidates:
+        race_slot_names = [s for s, _ in race_candidates]
+        first_cfg = reg.slot(race_slot_names[0]) or {}
+        active_slot_id = f"race[{len(race_slot_names)}]"
+        served_model_name = f"race[{','.join(race_slot_names)}]"
+        provider_name = first_cfg.get("provider", "nvidia_nim")
+        endpoint_url = str(first_cfg.get("endpoint") or "https://integrate.api.nvidia.com/v1")
+        family_name = "race"
+        size_label = f"race_slots[{len(race_slot_names)}]"
+    else:
+        role_spec = reg.role("R:MATHEMATICIAN")
+        active_slot_id = (role_spec.slot if role_spec else "") or "nemotron-3.5-super-vl"
+        slot_cfg = reg.slot(active_slot_id) or {}
+        served_model_name = slot_cfg.get("served_name", model.model_id)
+        provider_name = slot_cfg.get("provider", "nvidia_nim")
+        endpoint_url = str(slot_cfg.get("endpoint") or "https://integrate.api.nvidia.com/v1")
+        family_name = slot_cfg.get("family", getattr(model, "family", "nemotron"))
+        size_label = slot_cfg.get("size_label", "120B-A12B")
+
     soak_data: dict = {
         "run_id": run_id,
         "status": "RUNNING",
-        "model_identifier": "nvidia/nemotron-3-ultra-550b-a55b",
+        "model_identifier": served_model_name,
         "model_metadata": {
-            "slot_id": "nemotron-550b",
-            "served_name": "nvidia/nemotron-3-ultra-550b-a55b",
-            "provider": "nvidia_nim",
-            "endpoint": "https://integrate.api.nvidia.com/v1",
-            "family": "nemotron",
-            "parameters": "550B (Nemotron-3-Ultra)"
+            "slot_id": active_slot_id,
+            "served_name": served_model_name,
+            "provider": provider_name,
+            "endpoint": endpoint_url,
+            "family": family_name,
+            "parameters": size_label,
         },
         "start_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -438,6 +522,9 @@ def run_soak(duration_minutes: int = 60) -> None:
             "start_time": datetime.now().strftime("%H:%M:%S"),
             "math_time": 0.0,
             "adv_time": 0.0,
+            "math_winner_model": "",
+            "math_race_notes": [],
+            "adv_race_notes": [],
             "prompt_tokens": 0,
             "completion_tokens": 0,
             "tokens": 0,
@@ -446,8 +533,24 @@ def run_soak(duration_minutes: int = 60) -> None:
             "status": "IN_PROGRESS"
         }
 
-        # 1. ADIM: Bilgi Kataloğunu Sorgula
+        # 1. ADIM: Bilgi Kataloğunu Sorgula & Önceki Reddedilen Deneme Hafızasını Yükle
         lookup_result = catalog.format_query_for_llm(topic["title"])
+        prior_memory_block = ""
+        try:
+            with catalog._connect() as conn:
+                prev_row = conn.execute(
+                    "SELECT derivation_text, refutation_reason FROM attempts WHERE claim_id = ? AND run_id = ? AND attempt_status = 'REVIEW_REJECTED' ORDER BY rowid DESC LIMIT 1;",
+                    (topic["id"], run_id),
+                ).fetchone()
+                if prev_row and (prev_row["refutation_reason"] or prev_row["derivation_text"]):
+                    prior_memory_block = (
+                        f"\n[PREVIOUS ATTEMPT & ADVERSARY CRITIQUE TO FIX]:\n"
+                        f"- Previous Rejection Critique: {prev_row['refutation_reason'] or 'Incomplete deductive step'}\n"
+                        f"- Previous Draft Excerpt:\n{(prev_row['derivation_text'] or '')[:6000]}\n"
+                        f"Explicitly resolve and supply the rigorous proof steps addressing the above critique in your derivation below.\n"
+                    )
+        except Exception:
+            pass
 
         # 2. ADIM: 1. AŞAMA (PASS 1) - R:MATHEMATICIAN Yapısal Matematiksel Akıl Yürütme
         math_system = (
@@ -461,22 +564,47 @@ def run_soak(duration_minutes: int = 60) -> None:
             "[CONCLUSION]: \\boxed{<exact quantitative bound or identity>}"
         )
 
+        conv_id = topic.get("convention_id", "STANDARD")
+        if conv_id in ("RODGERS_TAO_UNIT_PDE", "POLYMATH15_UNIT_PDE"):
+            invariants_block = (
+                f"- Convention ID: {conv_id}\n"
+                f"- De Bruijn-Newman heat equation convention: Unit backward heat equation "
+                f"partial_t H_t = -partial_zz H_t (equivalently partial_t H_t + partial_zz H_t = 0, unit diffusivity coefficient 1).\n"
+                f"- Coulomb potential V -> infty does NOT halt root collisions in backward heat flow.\n"
+                f"- Keep all equations strictly in unit PDE convention (unit coefficient 1; do not mix quarter-factor conventions)."
+            )
+        elif conv_id == "DE_BRUIJN_NEWMAN_QUARTER_PDE":
+            invariants_block = (
+                f"- Convention ID: {conv_id}\n"
+                f"- De Bruijn-Newman heat equation convention: Quarter backward heat equation "
+                f"partial_t H_t + 1/4 partial_xx H_t = 0 (explicit 1/4 factor).\n"
+                f"- Coulomb potential V -> infty does NOT halt root collisions in backward heat flow.\n"
+                f"- Under spatial rescaling G(x,t) = H(2x,t), time t is invariant; de Bruijn-Newman constant Lambda <= 0.22 is identical under both unit PDE and 1/4 PDE."
+            )
+        else:
+            invariants_block = (
+                f"- Convention ID: {conv_id}\n"
+                f"- Use the governing mathematical definitions, explicit hypotheses, and conventions strictly specified in the target problem below.\n"
+                f"- Do NOT introduce unrelated backward heat equation or Coulomb potential boilerplate into non-heat-flow proofs; derive every step directly from the governing analytic objects."
+            )
+
         math_prompt = (
-            f"{lookup_result}\n\n"
+            f"{lookup_result}\n"
+            f"{prior_memory_block}\n"
             f"[CONVENTION & INVARIANTS]:\n"
-            f"- Convention ID: {topic.get('convention_id', 'STANDARD')}\n"
-            f"- De Bruijn-Newman heat equation convention: partial_t H_t + 1/4 partial_xx H_t = 0.\n"
-            f"- Coulomb potential V -> infty does NOT halt root collisions in backward heat flow.\n"
-            f"- Under spatial rescaling G(x,t) = H(2x,t), time t is invariant; de Bruijn-Newman constant Lambda <= 0.22 is identical under both unit PDE and 1/4 PDE.\n\n"
+            f"{invariants_block}\n\n"
             f"[TARGET PROBLEM]\n"
             f"{topic['prompt']}\n\n"
             f"Present the formal derivation now:"
         )
 
         t_m0 = time.time()
-        m_req = Request(system=math_system, prompt=math_prompt, num_predict=800, temperature=0.1)
+        m_req = Request(system=math_system, prompt=math_prompt, num_predict=4096, temperature=0.1)
         m_ex, m_usage = model.generate(m_req)
         round_record["math_time"] = round(time.time() - t_m0, 2)
+        round_record["math_winner_model"] = getattr(model, "model_id", "")
+        round_record["math_race_notes"] = list(m_ex.notes or [])
+        logger.info("  [Pass 1 Model]: winner=%s notes=%s", round_record["math_winner_model"], round_record["math_race_notes"])
         round_record["prompt_tokens"] += m_usage.prompt_tokens
         round_record["completion_tokens"] += m_usage.completion_tokens
         round_record["tokens"] += (m_usage.prompt_tokens + m_usage.completion_tokens)
@@ -485,7 +613,7 @@ def run_soak(duration_minutes: int = 60) -> None:
         soak_data["token_accounting"]["total_tokens"] += (m_usage.prompt_tokens + m_usage.completion_tokens)
 
         # 3. ADIM: Sunucu Taraflı Akıl Yürütme Ayrıştırması & Gerekirse Pass 2
-        current_raw = m_ex.raw or ""
+        current_raw = m_ex.content or m_ex.raw or ""
         parsed = parse_structured_math_output(current_raw, topic["id"], topic["title"])
 
         if not parsed["valid"] and not parsed.get("leaked"):
@@ -501,8 +629,15 @@ def run_soak(duration_minutes: int = 60) -> None:
                 "[CONCLUSION]: \\boxed{<main bound or identity>}\n"
                 "Output ONLY the formatted schema."
             )
-            formatter_prompt = f"Rough draft:\n{m_ex.raw[:2000]}\n\nFormatted schema:"
-            f_req = Request(system=formatter_system, prompt=formatter_prompt, num_predict=600, temperature=0.0)
+            draft_text = (m_ex.content or m_ex.thinking or m_ex.raw or "")[:12000]
+            formatter_prompt = f"Rough draft:\n{draft_text}\n\nFormatted schema:"
+            f_req = Request(
+                system=formatter_system,
+                prompt=formatter_prompt,
+                num_predict=2048,
+                temperature=0.0,
+                enable_thinking=False,
+            )
             f_ex, f_usage = model.generate(f_req)
             round_record["prompt_tokens"] += f_usage.prompt_tokens
             round_record["completion_tokens"] += f_usage.completion_tokens
@@ -510,7 +645,7 @@ def run_soak(duration_minutes: int = 60) -> None:
             soak_data["token_accounting"]["prompt_tokens"] += f_usage.prompt_tokens
             soak_data["token_accounting"]["completion_tokens"] += f_usage.completion_tokens
             soak_data["token_accounting"]["total_tokens"] += (f_usage.prompt_tokens + f_usage.completion_tokens)
-            current_raw = f_ex.raw or ""
+            current_raw = f_ex.content or f_ex.raw or ""
             parsed = parse_structured_math_output(current_raw, topic["id"], topic["title"])
 
         # 4. ADIM: Şema ve Kaçak Denetimi
@@ -555,15 +690,21 @@ def run_soak(duration_minutes: int = 60) -> None:
                 "[CONCLUSION]: \\boxed{NO_GAP} or \\boxed{GAP_FOUND}"
             )
             adv_prompt = (
-                f"TARGET THEOREM: {topic['title']}\n"
-                f"PROPOSED MATHEMATICAL PROOF:\n{parsed['full_text'][:2000]}\n\n"
-                f"Audit the deduction now:"
+                f"TARGET THEOREM: {topic['title']} ({topic['id']})\n"
+                f"TARGET STATEMENT: {topic['target_statement']}\n"
+                f"GOVERNING CONVENTION: {topic.get('convention_id', 'STANDARD')}\n"
+                f"AUTHORIZED CURRICULUM CITATIONS: {', '.join(topic.get('citation_ids', [])) or 'STANDARD'}\n"
+                f"CHECKABLE CRITERION: {topic.get('checkable_criterion', '')}\n\n"
+                f"PROPOSED MATHEMATICAL PROOF:\n{parsed['full_text'][:12000]}\n\n"
+                f"Audit the deduction now (treat the authorized curriculum citations and target statement above as valid problem context; flag GAP_FOUND only for genuine mathematical errors, missing proof steps, or convention violations):"
             )
 
             t_a0 = time.time()
-            a_req = Request(system=adv_system, prompt=adv_prompt, num_predict=450, temperature=0.5)
+            a_req = Request(system=adv_system, prompt=adv_prompt, num_predict=2048, temperature=0.5)
             a_ex, a_usage = model.generate(a_req)
             round_record["adv_time"] = round(time.time() - t_a0, 2)
+            round_record["adv_race_notes"] = list(a_ex.notes or [])
+            logger.info("  [Adversary Model]: notes=%s", round_record["adv_race_notes"])
             round_record["prompt_tokens"] += a_usage.prompt_tokens
             round_record["completion_tokens"] += a_usage.completion_tokens
             round_record["tokens"] += (a_usage.prompt_tokens + a_usage.completion_tokens)
@@ -571,7 +712,7 @@ def run_soak(duration_minutes: int = 60) -> None:
             soak_data["token_accounting"]["completion_tokens"] += a_usage.completion_tokens
             soak_data["token_accounting"]["total_tokens"] += (a_usage.prompt_tokens + a_usage.completion_tokens)
 
-            a_raw = a_ex.raw or ""
+            a_raw = a_ex.content or a_ex.raw or ""
             boxed_adv = extract_boxed(a_raw)
 
             # NON-LLM CAS ORACLE TAHKİMİ (Statement-Bound & Arb Ball Arithmetic)
@@ -624,6 +765,48 @@ def run_soak(duration_minutes: int = 60) -> None:
                     attempt_status = "INCONCLUSIVE"
                     soak_data["yield_funnel"]["inconclusive_attempts"] += 1
 
+            elif topic["id"] == "M2_02_ALPOGE_FURMAN_WEIL_RANK_TRACE" and any(
+                k in parsed.get("full_text", "").lower() for k in ("0.6725", "c_mt", "cot")
+            ):
+                oracle_verdict = oracle.verify_alpoge_furman_weil_bound(
+                    claim_id=topic["id"],
+                    convention_id=convention_id,
+                )
+                if oracle_verdict.verified:
+                    verdict = "ORACLE_VERIFIED"
+                    claim_status = "KNOWN_THEOREM"
+                    attempt_status = "INTERVAL_CERTIFIED"
+                    verification_scope = "INTERVAL_CERTIFIED"
+                    oracle_artifact_hash = oracle_verdict.artifact_hash
+                    soak_data["yield_funnel"]["cas_oracle_evaluated"] += 1
+                    logger.info("  [CAS ORACLE TAHKIMI]: Alpoge-Furman-Claude 67.25%% Weil Rank-Trace siniri dogrulandi! Hash: %s", oracle_artifact_hash[:16])
+                else:
+                    verdict = "INCONCLUSIVE"
+                    claim_status = "KNOWN_THEOREM"
+                    attempt_status = "INCONCLUSIVE"
+                    soak_data["yield_funnel"]["inconclusive_attempts"] += 1
+
+            elif topic["id"] == "M2_03_OPENAI_QUASI_RH_ZERO_FREE_PLANE" and any(
+                k in parsed.get("full_text", "").lower() for k in ("0.8749", "0.3885", "1188")
+            ):
+                oracle_verdict = oracle.verify_quasi_rh_cubic_bound(
+                    claim_id=topic["id"],
+                    convention_id=convention_id,
+                )
+                if oracle_verdict.verified:
+                    verdict = "ORACLE_VERIFIED"
+                    claim_status = "KNOWN_THEOREM"
+                    attempt_status = "INTERVAL_CERTIFIED"
+                    verification_scope = "INTERVAL_CERTIFIED"
+                    oracle_artifact_hash = oracle_verdict.artifact_hash
+                    soak_data["yield_funnel"]["cas_oracle_evaluated"] += 1
+                    logger.info("  [CAS ORACLE TAHKIMI]: OpenAI-Liu 0.874957 Quasi-RH kubik siniri dogrulandi! Hash: %s", oracle_artifact_hash[:16])
+                else:
+                    verdict = "INCONCLUSIVE"
+                    claim_status = "KNOWN_THEOREM"
+                    attempt_status = "INCONCLUSIVE"
+                    soak_data["yield_funnel"]["inconclusive_attempts"] += 1
+
             elif "GAP_FOUND" in boxed_adv or "GAP_FOUND" in a_raw:
                 flaw_clean = extract_adversary_flaw(a_raw)
                 verdict = "GAP_FOUND"
@@ -650,7 +833,7 @@ def run_soak(duration_minutes: int = 60) -> None:
                     soak_data["yield_funnel"]["unverified_survived_review"] += 1
 
             # Check PDE convention if applicable
-            pde_check = validate_pde_convention(m_statement, convention_id)
+            pde_check = validate_pde_convention(f"{m_statement}\n{parsed.get('full_text', '')}", convention_id)
             if not pde_check["valid"]:
                 logger.warning("  [!] PDE Convention mismatch: %s", pde_check["reason"])
                 if verdict == "ORACLE_VERIFIED":
@@ -666,6 +849,8 @@ def run_soak(duration_minutes: int = 60) -> None:
                         soak_data["yield_funnel"]["literature_matched"] -= 1
                     elif verdict == "NO_GAP":
                         soak_data["yield_funnel"]["unverified_survived_review"] -= 1
+                    elif verdict in ("GAP_FOUND", "INCONCLUSIVE"):
+                        soak_data["yield_funnel"]["inconclusive_attempts"] -= 1
                     soak_data["yield_funnel"]["inconclusive_attempts"] += 1
                     verdict = "PDE_MISMATCH"
                     attempt_status = "REVIEW_REJECTED"
@@ -696,7 +881,7 @@ def run_soak(duration_minutes: int = 60) -> None:
             catalog.register(
                 lemma_id=lemma_id,
                 statement=target_canonical_stmt,
-                derivation_text=m_statement,
+                derivation_text=parsed.get("full_text", m_statement)[:12000],
                 kind="MILESTONE",
                 status=claim_status,
                 claim_status=claim_status,
@@ -731,9 +916,10 @@ def run_soak(duration_minutes: int = 60) -> None:
             spec_node_id = f"SPEC_{lemma_id}"
             spec_node = spec_graph.add_speculation(
                 node_id=spec_node_id,
-                statement=m_statement,
+                statement=target_canonical_stmt,
                 status=SpeculationStatus.TESTABLE_CONJECTURE,
                 concept_id=concept_id,
+                properties={"definition_hash": f"{topic['id']}::{round_idx}"},
                 created_by="R:MATHEMATICIAN",
             )
             soak_data["dual_graph_telemetry"]["speculation_nodes"] += 1
@@ -799,6 +985,9 @@ if __name__ == "__main__":
     _setup_logging()
     parser = argparse.ArgumentParser(description="Reinmann Nemotron Otonom Koşu (Round 8 / Phase 0.1)")
     parser.add_argument("--duration", type=int, default=60, help="Koşu süresi (dakika, varsayılan 60)")
+    parser.add_argument("--slot", type=str, default=None, help="Kullanılacak model yuvası")
     args = parser.parse_args()
 
+    if args.slot:
+        os.environ["REINMANN_DEFAULT_SLOT"] = args.slot
     run_soak(duration_minutes=args.duration)

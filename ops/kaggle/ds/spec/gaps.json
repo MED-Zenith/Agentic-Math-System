@@ -1,0 +1,758 @@
+{
+  "version": "1.0.0",
+  "open_items": [
+    {
+      "id": "OPEN-01",
+      "title": "Sabit donanim varsayimi (6x T4, %95 VRAM dondurma)",
+      "severity": "high",
+      "closes": [
+        "GAP-25"
+      ],
+      "status": "closed",
+      "artifact": "spec/resources.json (kabilite modeli, profiller, bozulma merdiveni, pencere kurallari) + docs/31-resource-model.md",
+      "verified_by": "tools/sched_check.py test INV-23"
+    },
+    {
+      "id": "OPEN-02",
+      "title": "Gorev sureleri ile kullanilabilir zaman penceresi iliskisi tanimsiz",
+      "severity": "high",
+      "closes": [
+        "GAP-26",
+        "GAP-27"
+      ],
+      "status": "closed",
+      "artifact": "spec/resources.json windows + signals; INV-24, INV-25, INV-28",
+      "verified_by": "tools/sched_check.py (pencereye sigma, isi sinyali, worker kaybi)"
+    },
+    {
+      "id": "OPEN-03",
+      "title": "Kabilite pazarligi ve bozulma merdiveni uygulanmadi",
+      "severity": "medium",
+      "closes": [
+        "GAP-28"
+      ],
+      "status": "closed",
+      "artifact": "spec/resources.json matching_rules + degradation_ladder (5 seviye)",
+      "verified_by": "tools/sched_check.py (eslestirme + bozulma merdiveni)"
+    },
+    {
+      "id": "OPEN-04",
+      "title": "API harcama tavani ve maliyet kapisi yok",
+      "severity": "medium",
+      "closes": [
+        "GAP-29"
+      ],
+      "status": "closed",
+      "artifact": "spec/resources.json spend + K:api_spend_vs_cap",
+      "verified_by": "tools/sched_check.py harcama tavani testi"
+    },
+    {
+      "id": "OPEN-05",
+      "title": "Depo duzeni spec ile eslesmiyor",
+      "severity": "medium",
+      "closes": [
+        "GAP-30"
+      ],
+      "status": "closed",
+      "artifact": "docs/32-repository-layout.md (65 klasor + sozlesme<->klasor tablosu)"
+    },
+    {
+      "id": "OPEN-06",
+      "title": "Dogrulayici 'butun gecmisi inceleyebilir' iddiasi 16k baglamda fiziksel olarak imkansiz",
+      "severity": "high",
+      "closes": [
+        "GAP-31"
+      ],
+      "status": "closed",
+      "artifact": "spec/resources.json large_history_rule + INV-27 (imlec + kapsam defteri)",
+      "verified_by": "tools/sched_check.py test INV-27"
+    },
+    {
+      "id": "OPEN-07",
+      "title": "Profildeki hiz/bellek degerleri tahmin; OLCULMEMIS",
+      "severity": "medium",
+      "status": "closed",
+      "closes": [
+        "GAP-32"
+      ],
+      "artifact": "tools/bench.py yazildi ve 3B modelle CALISTIRILDI (2026-09-29)",
+      "measured": {
+        "laptop_profile": "profiles.laptop_5700u_32gb_4b (math-v3, Q4_K_M)",
+        "t4_profile": "profiles.t4x2_kaggle_fp16 (math-v3, FP16)",
+        "t4_sustained_tok_s": 16.25,
+        "t4_system_runs": true,
+        "note": "3B/4B karisimi temizlendi: her iki profil de math-v3 (Qwen3.5-4B) ile OLCULMUS veri tasiyor."
+      },
+      "remaining": "4B finetune model ile YENIDEN OLCULMELI. 3B bu isleticiyi zorlamiyor; 4B daha kotu olabilir. Bu olcum yapilmadan lane tavanlari ve gece penceresi planlamasi kesinlesmez.",
+      "tooling_bug_found": "Ilk bench surumu CLI + karakter/3.6 tahminine dayaniyordu ve 42.5 tok/s URETTI (gercek: 10.09). HTTP /api/generate eval_count/eval_duration ile duzeltildi. Iki yolla olculebilen sayi icin kaba olcum kullanilmamali.",
+      "closed_by": "T4 x2 olcumu (2026-09-30) + sistem kosusu. Laptop 4B ile yeniden olculdu; T4 profili ayri eklendi. Artik tahmin eder deger yok."
+    },
+    {
+      "id": "OPEN-08",
+      "title": "5 slot hedefi hiz kazandirmiyor; yalnizca paralellik",
+      "severity": "medium",
+      "status": "closed",
+      "closes": [
+        "GAP-33"
+      ],
+      "artifact": "tools/bench.py concurrency olcumu. math-v3: 5 slot toplam 6.06 tok/s vs tek slot 5.70 tok/s (1.06x). 3B taban: 0.96x.",
+      "implication": "Kullanici hedefi '5 tane ayni anda calissin' idi. IKI modelde de olcum katsayi ~=1. Uretim hacmi degismez; slot yalnizca sure/dayaniklilik kazandirir.",
+      "recommendation": "Slot sayisi performans degil DAYANAKLILIK olcegudur. 5 slot, bir rol dugtugunde digerlerinin durmasini onler. Karar bu degerden cikarilmali: 'hiz icin mi, dayaniklilik icin mi 5 slot?'",
+      "closed_by": "T4 x2 olcumu, 2026-09-30 (kaggle kernel)",
+      "measured": {
+        "laptop_5_slots_gain": 1.06,
+        "t4_2_replicas_gain": 1.25,
+        "solo_tok_s_each": [
+          16.19,
+          15.0
+        ],
+        "concurrent_each_tok_s": [
+          9.99,
+          9.52
+        ],
+        "concurrent_total_tok_s": 19.51,
+        "verdict": "Iki GERCEK T4, iki ayri replika ile 1.25x kazanc verir; laptop'taki 5 slot yalnizca 1.06x veriyordu. Yani paylasimli slot HIZ saglamaz; ayri donanim saglar. Mimari dayaniklilik icin slot, hiz icin donanim."
+      }
+    },
+    {
+      "id": "OPEN-09",
+      "title": "Qwen3.5 donusturmede MTP blok sayimi hatasi",
+      "severity": "high",
+      "status": "closed",
+      "closes": [
+        "GAP-35"
+      ],
+      "artifact": "convert_hf_to_gguf.py --no-mtp bayragi",
+      "detail": "config.json'da mtp_num_hidden_layers:1 var ama checkpoint'te 33. blok YOK. Dogrulturusuz donusturulurse block_count=33 yazilir; nextn_predict_layers=1 kalir; recurrent_layers dizisi 33 eleman kalir. Model yuklenmez. Manuel bayt yamasi iki denemede BAŞARISIZ oldu (gguf-py field.offset tensor verisine isaret ediyor, KV alanina degil; dosya bozuldu). Dogruluk: --no-mtp ile block_count=32, nextn_predict_layers yok, recurrent_layers 32, 426 tensor.",
+      "verified_by": "metadata dogrulamasi + ollama duman testi (5.70 tok/s uretim)"
+    },
+    {
+      "id": "OPEN-10",
+      "title": "Olcum verisi spec'e iki farkli yazici ile yaziliyor; spec tutarsiz hale geldi",
+      "severity": "high",
+      "status": "closed",
+      "closes": [
+        "GAP-36"
+      ],
+      "artifact": "tools/sync_spec.py (tek yazici) + tools/bench.py --emit artik yalnizca olcum dosyasi uretir",
+      "detail": "bench.py --emit yalnizca capabilities altindaki birkac alani yaziyordu; throughput/thermal bloklari eski modelin verisiyle kaliyordu. Sonuc: sustained_tok_s=5.61 iken prefill_decode_ratio=113 yaziyordu. sync_spec.py tum alanlari tek kaynaktan yazar ve tutarlilik denetimi yapar.",
+      "verified_by": "tools/sched_check.py laptop profili testi; sync_spec --check"
+    },
+    {
+      "id": "OPEN-11",
+      "title": "Vision kule GGUF'de duruyor, kullanilmiyor",
+      "severity": "medium",
+      "status": "closed",
+      "closes": [
+        "GAP-37"
+      ],
+      "artifact": "text-only extractor (HF checkpoint duzenleme veya llama.cpp multimodal-proje ayrimi)",
+      "detail": "Sistem yalnizca metin kullanir (N:CONTEXT metinseldir). Vision kule 24 katman / 297 tensor. Q4'te yaklasik 0.4 GB bosuna yer kapliyor. 32 GB RAM'de bu, bir slot acmanin maliyetidir.",
+      "when": "model degistiginde veya bellek sikisiklastiginda",
+      "closed_by": "safetensors basligi okumasi + transformers yukleme, 2026-09-30",
+      "measured": {
+        "vision_tensors": 297,
+        "vision_params_B": 0.334,
+        "vision_gb_fp16": 0.62,
+        "text_tensors": 426,
+        "text_params_B": 4.206,
+        "method": "tools/probe_ckpt_header.py (8.4 GB indirmeden, HTTP Range ile baslik okundu) + probe_ckpt_keys.py",
+        "verdict": "AutoModelForCausalLM ile vision kulesi HIC yuklenmiyor (missing_keys=0 dogrulandi). Kaggle/T4 yolunda 0.62 GB tasarruf. GGUF laptop yolu icin ayri sorun."
+      }
+    },
+    {
+      "id": "OPEN-12",
+      "title": "Lean kurulu degil; kernel-check yapilamiyor",
+      "severity": "high",
+      "status": "closed",
+      "closes": [
+        "GAP-38"
+      ],
+      "artifact": "Lean 4 + mathlib kurulumu, sonra probe.py t3 icinde gercek derleme",
+      "detail": "Simdilik Lean puani 'theorem kelimesi geciyor mu' kontrolu. Bu, sistemin dogruyu onaylamadigi tek yerdir: model urettigini modelin yorumuyla degerlendiriyoruz. docs/40'in tamamı bu yüzden henuz dogrulanamaz.",
+      "why_it_matters": "Sistemin tek dogruluk kaynagi PROOF_CHECKER'dir (INV-01). Probe olcumleri bu kaynagi kullanmiyor.",
+      "closed_by": "elan + Lean 4.34.1 + mathlib4 onbellegi, 2026-09-30",
+      "measured": {
+        "elan": "4.2.4",
+        "lean": "4.34.1 (x86_64-w64-windows-gnu)",
+        "lake": "5.0.0",
+        "mathlib_olean_files": 8981,
+        "install_method": "lake exe cache get (DERLEME YOK)",
+        "install_note": "mathlib'i kaynaktan derlemek ~30 GB RAM ister (5 700U'da OOM). Hazir olean indirildi.",
+        "paths": {
+          "elan": "F:/elan",
+          "mathlib": "F:/mathlib4"
+        },
+        "proof_accepted": "3/3 dogru teorem kanitlandi (ring, norm_num, rfl)",
+        "proof_rejected": "2+2=5 cekirdek tarafindan REDDEDILDI",
+        "determinism": "ayni girdi 3 kosuda ayni cikti",
+        "test": "tools/lean_check.py (9 test)",
+        "remains": "PROOF_CHECKER rolunun KENDISI henuz yazilmadi. Altyapi hazir, tur kapali degil."
+      }
+    }
+  ],
+  "gaps": [
+    {
+      "id": "GAP-01",
+      "title": "Hiyerarsinin tepesinde zemin yok",
+      "severity": "critical",
+      "fix": "DURUM: S:KERNEL_CHECKED tek dogruluk kaynagi. Eski VERIFIED sozlugunden emekli cikarildi.",
+      "refs": [
+        "spec/statuses.json",
+        "spec/invariants.json#INV-01",
+        "docs/00-invariants.md"
+      ],
+      "tests": [
+        "test_who_can_write_kernel_checked"
+      ]
+    },
+    {
+      "id": "GAP-02",
+      "title": "Uc farkli ajan ayni dugume farkli durum sozlukleri yaziyor",
+      "severity": "critical",
+      "fix": "Tek durum otoritesi GRAPH_WRITER; durum event log'un katlamasi. Gecis tablosu toplam ve celiski durumu tanimli.",
+      "refs": [
+        "spec/status_transitions.json",
+        "docs/12-status-model.md"
+      ],
+      "tests": [
+        "test_transitions_total",
+        "test_conflict_is_not_lww"
+      ]
+    },
+    {
+      "id": "GAP-03",
+      "title": "Rollback budamasi negatif izleri yok ediyor",
+      "severity": "critical",
+      "fix": "S:INVALIDATED yayilimi (X:REQUIRES uzerinden, X:ASSUMES uzerinden degil), silme yasak, refuted alt cizgesi kalici.",
+      "refs": [
+        "spec/graph_schema.json",
+        "spec/invariants.json#INV-05",
+        "docs/10-research-graph.md"
+      ],
+      "tests": [
+        "test_invalidation_does_not_delete",
+        "test_assumes_does_not_propagate"
+      ]
+    },
+    {
+      "id": "GAP-04",
+      "title": "Formalizasyon cok gec ve sadece tam cozum adayinda",
+      "severity": "critical",
+      "fix": "R:PROOF_ENGINEER eklendi; adim bazli surekli bicimsel kapı; kutuphane-onesi strateji.",
+      "refs": [
+        "spec/roles.json",
+        "docs/40-formal-verification.md"
+      ],
+      "tests": [
+        "test_no_claim_passes_step_gate_without_kernel"
+      ]
+    },
+    {
+      "id": "GAP-05",
+      "title": "Suhpheci kabulu tum kesfi tıkıyor, itiraz yolu yok",
+      "severity": "high",
+      "fix": "Iki serit (olumlu sinif filtresi / bicimsel denetim), tek itiraz hakki, soyleyim bazli kabul orani telemetrisi.",
+      "refs": [
+        "docs/20-agent-contracts.md"
+      ],
+      "tests": [
+        "test_appeal_bounded"
+      ]
+    },
+    {
+      "id": "GAP-06",
+      "title": "Karitici tamamen dilsel; matematikteki en sik hatalar yerel",
+      "severity": "critical",
+      "fix": "Saldiri taksonomisi + zorunlu mekanik yuzey + kapsam kaydi olmadan S:ATTACKED_CLEAN yazilamaz.",
+      "refs": [
+        "spec/attack_taxonomy.json",
+        "spec/invariants.json#INV-10"
+      ],
+      "tests": [
+        "test_attacked_clean_requires_coverage"
+      ]
+    },
+    {
+      "id": "GAP-07",
+      "title": "Model cesitliligi gercek bagimsizlik degil",
+      "severity": "high",
+      "fix": "Bagimsizlik sinifa/modele gore degil dogrulanabilir yuzeye gore tanimlandi.",
+      "refs": [
+        "docs/20-agent-contracts.md",
+        "docs/40-formal-verification.md"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-08",
+      "title": "6xT4 ile uzun bagmat uyusmuyor; ajan baglami tasarimi eksik",
+      "severity": "high",
+      "fix": "Baglam manifesti (isaretci listesi) + ozel sandbox + onbellek; arac durum sizmaz.",
+      "refs": [
+        "spec/invariants.json#INV-11",
+        "docs/20-agent-contracts.md"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-09",
+      "title": "TriggerScore belirsiz ve escalation her sey donduruyor",
+      "severity": "high",
+      "fix": "Bilesen tanimlari, maliyet/fayda terimi, iki kademeli denetim, agirlik yeniden uyarlama kurali.",
+      "refs": [
+        "docs/30-policy-layer.md"
+      ],
+      "tests": [
+        "test_tier0_never_starves"
+      ]
+    },
+    {
+      "id": "GAP-10",
+      "title": "Kaynak kapisi belirsiz; dis dunya guvenlik acigi",
+      "severity": "critical",
+      "fix": "T0/T1/T2 guven katmanlari, teorem duzeyinde dogrulama zorunlulugu, karantina, kod calistirma yasagi.",
+      "refs": [
+        "spec/invariants.json#INV-16",
+        "docs/20-agent-contracts.md"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-11",
+      "title": "Eksik roller: kanit muhendisi ve kutuphane kuratoru",
+      "severity": "critical",
+      "fix": "R:PROOF_ENGINEER ve R:LIBRARY_CURATOR eklendi; toolbox + egitim verisi onayi.",
+      "refs": [
+        "spec/roles.json",
+        "docs/20-agent-contracts.md"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-12",
+      "title": "Provenance yok",
+      "severity": "critical",
+      "fix": "Zorunlu provenance alanlari; eksikse yazim reddedilir.",
+      "refs": [
+        "spec/provenance.json",
+        "spec/invariants.json#INV-13"
+      ],
+      "tests": [
+        "test_missing_provenance_rejected"
+      ]
+    },
+    {
+      "id": "GAP-13",
+      "title": "Replayability yok: hicbir sey debug edilemez",
+      "severity": "critical",
+      "fix": "Event log tek dogruluk kaynagi, policy saf, zaman/tos disaridan enjekte, karar logu, K:replay_divergence hedefi 0.",
+      "refs": [
+        "docs/30-policy-layer.md",
+        "spec/metrics.json"
+      ],
+      "tests": [
+        "test_replay_determinism"
+      ]
+    },
+    {
+      "id": "GAP-14",
+      "title": "DAG kisiti yazma yolunda global calistirilmis",
+      "severity": "medium",
+      "fix": "Yerel baglam denetimi yazma aninda, global dongu taramasi arka planda auditor'da.",
+      "refs": [
+        "spec/graph_schema.json"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-15",
+      "title": "Terfi kapisinda GSM8k gibi ayirt edici olmayan olcumler",
+      "severity": "high",
+      "fix": "Terfi kriteri kendi kilitli kumpemiz; dis olcumler regresyon; canary ile sifir yanlis iddia orani.",
+      "refs": [
+        "docs/50-flywheel.md",
+        "spec/metrics.json"
+      ],
+      "tests": [
+        "test_canary_false_verified_rate_zero"
+      ]
+    },
+    {
+      "id": "GAP-16",
+      "title": "Flywheel gurultuyu distiliyor; model cokmesi riski",
+      "severity": "critical",
+      "fix": "Tercih ciftinde 'secilen' taraf cekirdek onayli; %10 kilitli replay-eval; kirlilik kontrolu; cokme monitörleri.",
+      "refs": [
+        "spec/invariants.json#INV-21",
+        "docs/50-flywheel.md"
+      ],
+      "tests": [
+        "test_preference_chosen_must_be_verified"
+      ]
+    },
+    {
+      "id": "GAP-17",
+      "title": "Durdurma kriteri ve olumsuz sonuc raporu yok",
+      "severity": "high",
+      "fix": "Basari tanimi, kill kriterleri, zorunlu olumsuz sonuc raporu.",
+      "refs": [
+        "docs/70-phased-plan.md"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-18",
+      "title": "Baglam kaybi: ifadeler ortam bagimsiz saklaniyor",
+      "severity": "critical",
+      "fix": "N:CONTEXT icerik-adresli; her iddia baglama bagli; karsilastirilabilirlik kurali.",
+      "refs": [
+        "spec/graph_schema.json",
+        "spec/invariants.json#INV-06"
+      ],
+      "tests": [
+        "test_claim_requires_context"
+      ]
+    },
+    {
+      "id": "GAP-19",
+      "title": "Ilerleme olcumleri yok",
+      "severity": "high",
+      "fix": "K: metrik kumesi + SLO'lar + anti-vanity kurallari.",
+      "refs": [
+        "spec/metrics.json",
+        "docs/60-metrics.md"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-20",
+      "title": "Iletisim matrisinde celiskiler ve bosluklar",
+      "severity": "high",
+      "fix": "SK tabanli izin matrisi; celiskiler cozuldu; bosluklar dolduruldu.",
+      "refs": [
+        "spec/permissions.json",
+        "docs/20-agent-contracts.md"
+      ],
+      "tests": [
+        "test_permissions_cover_all_roles"
+      ]
+    },
+    {
+      "id": "GAP-21",
+      "title": "Orkestrator tanri-nesnesi ve tek nokta hatasi",
+      "severity": "high",
+      "fix": "POLICY_ENGINE + RESOURCE_SCHEDULER + SOURCE_GATE + PROOF_AUDITOR + PROOF_CHECKER + METRICS_COLLECTOR ayrimi.",
+      "refs": [
+        "spec/roles.json",
+        "docs/30-policy-layer.md"
+      ],
+      "tests": [
+        "test_policy_is_pure"
+      ],
+      "status": "partially_closed",
+      "partial": {
+        "done": "panel/orchestrator.py ayri dosya; yalnizca graph.apply() cagririr, durum YAZAMAZ (INV-04). r.policy ve r.scheduler henuz yok.",
+        "missing": [
+          "POLICY_ENGINE",
+          "RESOURCE_SCHEDULER",
+          "SOURCE_GATE",
+          "PROOF_AUDITOR",
+          "METRICS_COLLECTOR"
+        ],
+        "measured_by": "tools/panel_check.py (panel POST -> 405) + tools/kernel_check.py (olay tek yazma yolu)"
+      }
+    },
+    {
+      "id": "GAP-22",
+      "title": "Dongu tespiti yanlis pozitif uretir (turev, sabit nokta)",
+      "severity": "medium",
+      "fix": "Gerekce dongusu tanimi + yapisal turev semasi; yalniz gerekce DAG'inda test edilir.",
+      "refs": [
+        "spec/graph_schema.json",
+        "spec/invariants.json#INV-18"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-23",
+      "title": "Olay teslimi ve idempotency belirtilmemis",
+      "severity": "high",
+      "fix": "Zarf sözlesmesi, dedup, conflict->dead-letter, aggregate ici tek serilik.",
+      "refs": [
+        "spec/event_contract.json",
+        "spec/invariants.json#INV-09"
+      ],
+      "tests": [
+        "test_duplicate_event_idempotent"
+      ]
+    },
+    {
+      "id": "GAP-24",
+      "title": "Arastirma degeri niteliksel; oncelik fonksiyonu yok",
+      "severity": "high",
+      "fix": "Sayisallaştırılmış deger/ozluluk fonksiyonu, lane tahsisi, keşif taban payı.",
+      "refs": [
+        "docs/30-policy-layer.md"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-25",
+      "title": "Sabit donanim varsayimi: politika '6x T4 / %95 VRAM' biliyor",
+      "severity": "high",
+      "fix": "ACIK: kabilite pazarligi. Politika yalnizca yetenek listesini gorur; donanim profili girdidir, kod degil.",
+      "refs": [
+        "spec/gaps.json#open_items/OPEN-01"
+      ],
+      "tests": [
+        "OPEN-01"
+      ]
+    },
+    {
+      "id": "GAP-26",
+      "title": "Gorev suresi ile kullanilabilir zaman penceresi iliskisi yok",
+      "severity": "high",
+      "fix": "ACIK: her gorevin duvar-saati butcesi; en buyuk pencereye sigmasi kurali. Sigmiyorsa parcalanir veya ertelenir.",
+      "refs": [
+        "spec/gaps.json#open_items/OPEN-02"
+      ],
+      "tests": [
+        "OPEN-02"
+      ]
+    },
+    {
+      "id": "GAP-27",
+      "title": "Isi / pil / throttling bir kapasite sinyali olarak ele alinmiyor",
+      "severity": "medium",
+      "fix": "ACIK: isi sinyali sert durak degil, kapasite sinyali; batarya altinda uzun gorev baslatilmaz.",
+      "refs": [
+        "spec/gaps.json#open_items/OPEN-02"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-28",
+      "title": "Kabilite eslestirmesi ve bozulma merdiveni yok (GPU yoksa ne olur?)",
+      "severity": "medium",
+      "fix": "ACIK: gorev gereksinimi <-> worker kabilitesi eslesmesi; karsilayan yoksa gorev baslatilmaz.",
+      "refs": [
+        "spec/gaps.json#open_items/OPEN-03"
+      ],
+      "tests": [
+        "OPEN-03"
+      ]
+    },
+    {
+      "id": "GAP-29",
+      "title": "API harcama tavani / maliyet kapisi tanimsiz",
+      "severity": "medium",
+      "fix": "ACIK: aylik harcama tavani; yukseltme karari butce kontrolunden gecer.",
+      "refs": [
+        "spec/gaps.json#open_items/OPEN-04"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-30",
+      "title": "Depo duzeni / klasor sozlesmesi yoktu",
+      "severity": "medium",
+      "fix": "KAPANDI: docs/32-repository-layout.md + 65 klasor + sozlesme<->klasor karsilik tablosu.",
+      "refs": [
+        "docs/32-repository-layout.md"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-31",
+      "title": "Dogrulayici 'butun arastirma gecmisini inceleyebilir' — baglamda sigmayan iddia",
+      "severity": "high",
+      "fix": "KAPANDI: imlec (cursor) + kapsam defteri (coverage ledger). Defter yoksa inceleme 'incelenmedi' sayilir. INV-27.",
+      "refs": [
+        "docs/31-resource-model.md#7",
+        "spec/resources.json#large_history_rule"
+      ],
+      "tests": [
+        "tools/sched_check.py INV-27"
+      ]
+    },
+    {
+      "id": "GAP-32",
+      "title": "Profil kapasite degerleri tahmin, olculmemis",
+      "severity": "medium",
+      "fix": "KISMEN KAPANDI: tools/bench.py yazildi ve 3B modelle calistirildi (10.09 tok/s, 0.96x eszamanlilik, 1138 tok/s prefill). 4B finetune icin yeniden olcum gerekli.",
+      "refs": [
+        "spec/gaps.json#open_items/OPEN-07",
+        "docs/31-resource-model.md"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-33",
+      "title": "'5 eszamanli slot' hedefi hiz kazandirmaz; yanlis varsayim",
+      "severity": "medium",
+      "fix": "ACIK: olcum 0.96x gosterdi. Slot sayisi performans degil dayaniklilik olcegudur; karar bu eksende verilmelidir.",
+      "refs": [
+        "spec/gaps.json#open_items/OPEN-08"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-34",
+      "title": "Olcum araci guvenilmez sekilde yazilmis (CLI + karakter tahmini)",
+      "severity": "high",
+      "fix": "KAPANDI: HTTP /api/generate eval_count/eval_duration ile kesin olcume gecildi. 42.5 -> 10.09 tok/s duzeltmesi yapildi. Iki yolla olculebilen sayi icin kaba olcum kullanilmaz.",
+      "refs": [
+        "tools/bench.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-35",
+      "title": "Qwen3.5 donusturmesinde MTP blok sayimi hatasi (model yuklenmiyor)",
+      "severity": "critical",
+      "fix": "KAPANDI: convert_hf_to_gguf.py --no-mtp bayragi. Manuel bayt yamasi iki denemede dosya bozdu (gguf-py field.offset KV'ye degil tensor verisine isaret ediyor); dogruluk cozum bayragin var olmasidi.",
+      "refs": [
+        "models/MATH-Q4_K_M.md#donusturme",
+        "spec/gaps.json#open_items/OPEN-09"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-36",
+      "title": "Olcum verisi iki yazici ile spec'e yaziliyor; spec tutarsiz",
+      "severity": "high",
+      "fix": "KAPANDI: tools/sync_spec.py tek yazici; bench.py --emit yalnizca olcum dosyasi uretir. sync_spec tutarlilik denetimi yapar ve basarisizsa yazmaz.",
+      "refs": [
+        "tools/sync_spec.py"
+      ],
+      "tests": [
+        "tools/sched_check.py laptop profili"
+      ]
+    },
+    {
+      "id": "GAP-37",
+      "title": "Vision kule tasinmiyor; bellek bosuna",
+      "severity": "medium",
+      "fix": "ACIK: metin-only extractor yazilmadi. ~0.4 GB bosuna yer kapliyor.",
+      "refs": [
+        "spec/gaps.json#open_items/OPEN-11"
+      ],
+      "tests": []
+    },
+    {
+      "id": "GAP-38",
+      "title": "Lean yetenek puani YALNIZCA metin deseni; derleme yapmiyor",
+      "severity": "high",
+      "fix": "ACIK: probe.py t3 testleri 'theorem'/'forall'/'simp' gibi dizelerin varligini kontrol ediyor, Lean derlemiyor. Bu, modelin kendi ciktisini dogrulayan bir olcum degil — sistemin en kotu yaptigi sey. Cozum: Lean kur + probe.py icinde kernel-check.",
+      "refs": [
+        "models/MATH-Q4_K_M.md#bilinen-sinirlamalar",
+        "docs/40-formal-verification.md"
+      ],
+      "tests": [],
+      "status": "closed",
+      "closed_by": "reinmann.agents.proof_checker.agent.ProofChecker — 2026-09-30",
+      "artifact": "src/reinmann/agents/proof_checker/agent.py (check_source) + proofs/canary/ (10 iddia) + tools/kernel_check.py",
+      "verified_by": "tools/kernel_check.py: 47 gecti, 0 kaldi",
+      "measured": {
+        "derleme_mi": true,
+        "metin_deseni_mi": false,
+        "canary_dogru": "6/6",
+        "canary_yanlis": "4/4",
+        "K_false_verified_rate": 0.0,
+        "K_kernel_check_rate": "0.6",
+        "S_KERNEL_CHECKED": 6,
+        "karar_veremedigi": 0,
+        "lean": "4.34.1",
+        "mathlib_olean": 8981,
+        "ret_gercek_itiraz_mi": true,
+        "_neden_onemli": "Yanlis iddialarin retleri ARAC HATASI OLABILIRDI (import/surum/zaman) ve iddia hakkinda bilgi vermez. classify() bu ayrimi zorunlu kilar; aksi halde sistem hatayi dogruluk sanardi."
+      }
+    },
+    {
+      "id": "GAP-39",
+      "title": "Model dili Turkce degil; etkilesim dili karari kayit altinda degil",
+      "severity": "medium",
+      "fix": "KAPANDI: karar Ingilizce. Prompt'lar, sistem mesajlari, sema aciklamalari ve ince ayar verisi Ingilizce yazilir. Gerekce: model ceviri hatasini iddiaya birlikte tasir. models/MATH-Q4_K_M.md#dil-karari",
+      "refs": [
+        "models/MATH-Q4_K_M.md"
+      ],
+      "tests": []
+    }
+  ],
+  "contradictions_found_in_supplied_specs": [
+    {
+      "id": "CTR-01",
+      "where": "Matematikci 8. madde",
+      "quote": "L1 cozuldugunde L1 = VERIFIED olarak arastirma bellekine eklenir.",
+      "problem": "Matematikci kendi ciktisini dogrulanmis ilan ediyor; bu dogrulayicinin varlik nedenini iptal eder.",
+      "resolution": "Matematikci en yuksek S:FORMALIZED yazabilir. INV-01."
+    },
+    {
+      "id": "CTR-02",
+      "where": "Matematikci 26. madde vs Dogrulayici 14. madde",
+      "problem": "Dogrulayici FULL_SOLUTION_CANDIDATE'in 'yeniden Matematikci/Karitici/insan incelemesinden gecmesi' gerektigini soyluyor, ancak sonraki yol tanimsiz; sistem son noktasinda kapaniyor.",
+      "resolution": "Dogrulayici ciktisi bir hattan gecer, dongu degil: cikti paketleri (S:KERNEL_CHECKED | S:REFUTED | acik kalan iddialar S:OPEN) olarak dagitilir; FULL_SOLUTION_CANDIDATE yalnizca cekirdek onayli paket demektir."
+    },
+    {
+      "id": "CTR-03",
+      "where": "Dogrulayici 10. madde vs ana mimari",
+      "problem": "Dogrulayici 'Raporlayici sonucu arastirma grafigine ekler' diyor; ana mimaride Raporlayici salt okunur. Iki yazma yolu doguyor.",
+      "resolution": "INV-04: tek yazma yolu GRAPH_WRITER. Raporlayici yalniz E:TaskCreated uretir."
+    },
+    {
+      "id": "CTR-04",
+      "where": "Ana matris 'Sekmeci: Deneyselci (okuma)' vs Sekmeci 12. madde",
+      "problem": "Ayni sistemde birbirini dolduran iki kural.",
+      "resolution": "Dar kanal: REPRODUCTION_AUDIT. permissions.json."
+    },
+    {
+      "id": "CTR-05",
+      "where": "Dogrulayici 12. madde vs ana mimari 5.1",
+      "problem": "Iki metin de 'budulur' diyor; negatif izler yok edilir.",
+      "resolution": "INV-05: gecersiz kilma, budama degil. X:REQUIRES yayilimi."
+    },
+    {
+      "id": "CTR-06",
+      "where": "Orkestrator 29. madde",
+      "problem": "'Son kaydedilmis arastirma durumu korunmalidir' periyodik checkpoint varsayiyor; event sourcing ile cakisiyor ve kismi kayipta kirilma riski yaratiyor.",
+      "resolution": "Kurtarma = replay. Checkpoint yalnizca okuma hizlandiricidir; tek dogruluk kaynagi event log'dur."
+    },
+    {
+      "id": "CTR-07",
+      "where": "Orkestrator 6. ve 27. madde",
+      "problem": "Gorev semasi lease/heartbeat/attempt/budget/lane/idempotency icermiyor; durum listesi LEASED/EXPIRED/RETRY yok. Ayni gorev iki kez calistirilabilir.",
+      "resolution": "Gorev semasi genisletildi; durum makinesi LEASED/EXPIRED/RETRY eklendi; INV-09."
+    },
+    {
+      "id": "CTR-08",
+      "where": "Dogrulayici 16. ve Matematikci 27. madde ('confidence': 0.0)",
+      "problem": "Sahte hassasiyet. 0.0-1.0 arasi guven puani uretebilir degildir ve insan tarafindan kotu yorumlanir.",
+      "resolution": "INV-14: guven puani yasak; yerine attack_coverage + limitations + kanit turu."
+    },
+    {
+      "id": "CTR-09",
+      "where": "Deneyselci 25. madde (Karitici 5. madde)",
+      "problem": "Karitici 'deney sonucu = kanit degil' diyor ama Deneyselci'nin urettigi COUNTEREXAMPLE_CANDIDATE dogrudan sorgu alanina giriyor; sertifika kademesi tanimsiz.",
+      "resolution": "COUNTEREXAMPLE_CANDIDATE -> PROOF_CHECKER sertifikasi olmadan hicbir seye sokulamaz (INV-02)."
+    },
+    {
+      "id": "CTR-10",
+      "where": "Dogrulayici 3. madde (preemptif dondurma)",
+      "problem": "Normal arastirmayi durdurmak Tier-0 denetimi de durdurur; sistem buyuk kesitlerde denetimsiz kalir.",
+      "resolution": "INV-19: ek kapasite tahsisi, dondurma yok; kesme tavanlari korunur."
+    },
+    {
+      "id": "CTR-11",
+      "where": "Ana matris: Dogrulayici -> Deneyselci yok",
+      "problem": "En agir dogrulayici hedefli karsi ornek arayabilmemeli; sadece dille dogrutemez.",
+      "resolution": "Serbest birakildi, donus yalniz Verifier'a."
+    },
+    {
+      "id": "CTR-12",
+      "where": "Karitici 27. madde",
+      "problem": "Basari olcutleri iyi ama 'hangi bolumlerde saldiri yapilamadi' yalnizca niteliksel; zorunlu alan degil.",
+      "resolution": "attack_coverage kaydi: sinif listesi + yuzey turu + sonuc. Kapsam yoksa kapsam 0."
+    }
+  ]
+}

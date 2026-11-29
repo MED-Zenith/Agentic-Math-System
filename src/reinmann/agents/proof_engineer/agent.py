@@ -20,6 +20,7 @@ ZINCIRDEKI YERI
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ...core.event import Event
@@ -125,6 +126,7 @@ class ProofEngineer(Agent):
             "Hard requirements:",
             "  - `sorry` and `admit` are FORBIDDEN. If you cannot finish the proof,",
             '    set `"sorry_free": false` and `"ready_for_kernel": false`.',
+            "  - `theorem_name` MUST match the theorem declared in `lean_code`.",
             "  - Do NOT wrap `code` in markdown fences.",
             "  - Output the JSON object now.",
         ]
@@ -137,6 +139,22 @@ class ProofEngineer(Agent):
             return ""
         raw = str(data.get("lean_code") or data.get("code") or "")
         return clean_lean_code(raw)
+
+    @classmethod
+    def theorem_name_of(cls, data: dict[str, Any] | None) -> str:
+        """Sema alani yoksa Lean kodundaki `theorem` adini kullan.
+
+        `#print axioms <name>` bu adi aradigi icin `claim` gibi bir varsayilan
+        ad kullanmak axioma denetimini sessizce basarisiz kilardi.
+        """
+        if not isinstance(data, dict):
+            return "claim"
+        name = str(data.get("theorem_name") or "").strip()
+        if name:
+            return name
+        code = cls.lean_code_of(data)
+        match = re.search(r"(?m)^\s*(?:theorem|lemma)\s+([A-Za-z_][\w'.]*)", code)
+        return match.group(1) if match else "claim"
 
     # -------------------------------------------------------------- olay uretimi
     def to_events(self, data: dict[str, Any], node_id: str = "",
@@ -163,7 +181,7 @@ class ProofEngineer(Agent):
         corr = correlation_id or base
 
         code = self.lean_code_of(data)
-        thm = str(data.get("theorem_name", "claim")).strip() or "claim"
+        thm = self.theorem_name_of(data)
         stmt = str(data.get("statement_lean") or data.get("statement") or "").strip()
         imports = [str(x) for x in (data.get("imports") or [])]
 
@@ -175,13 +193,17 @@ class ProofEngineer(Agent):
             and "admit" not in low
             and "axiom " not in low
         )
-        ready_flag = data.get("ready_for_kernel")
-        if ready_flag is None:
-            ready_flag = True
-        hazir = bool(ready_flag) and gercekten_temiz
+        # Yokluk = hazir DEGIL. Model `ready_for_kernel` alanini atlarsa
+        # kodun kernel denetimine gitmesi icin bir gerekce yoktur.
+        ready_flag = data.get("ready_for_kernel") is True
+        hazir = ready_flag and gercekten_temiz
 
         events: list[Event] = []
-        v = start_version
+        # `start_version` Agent.run tarafindan `node_id` (base) icin hesaplanir.
+        # Bu ajan ise `base#LEAN` aggregate'ine yazar; base'in surumunu buraya
+        # tasimak `surum atladi` dead-letter'i uretir. Alt-aggregate'in kendi
+        # surumunu kullan.
+        v = self._next_version(agg) if agg != base else start_version
 
         # 1) Her zaman: formalizasyon denemesi kaydedilir -> S:OPEN
         e1 = self._make_event(

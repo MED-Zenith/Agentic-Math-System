@@ -1,0 +1,16 @@
+{
+  "id": "muhafz/reinmann-round3-aime-eval",
+  "title": "reinmann-round3-aime-eval",
+  "code_file": "eval_aime.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "accelerator": "GPU T4 x2",
+  "kernel_sources": [
+    "muhafz/reinmann-round3-multipath-trainer"
+  ],
+  "dataset_sources": [],
+  "competition_sources": []
+}

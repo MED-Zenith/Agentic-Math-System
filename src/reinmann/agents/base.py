@@ -95,11 +95,14 @@ class Agent:
         self._model = model
         self._schema = None
         self._prompt_text: str | None = None
+        self._version_hint: dict[str, int] = {}
 
     # -------------------------------------------------------------- kaynaklar
     def _slot_family(self) -> str | None:
         s = self.registry.slot(self.slot)
-        return s.get("model", {}).get("family") if isinstance(s, dict) else None
+        if not isinstance(s, dict):
+            return None
+        return s.get("family") or (s.get("model", {}) or {}).get("family")
 
     @property
     def model(self):
@@ -242,6 +245,12 @@ class Agent:
             res.events = self.to_events(
                 res.extracted.data, node_id=node_id, correlation_id=corr,
                 start_version=self._next_version(node_id))
+            for ev in res.events:
+                if ev.aggregate_id:
+                    self._version_hint[ev.aggregate_id] = max(
+                        self._version_hint.get(ev.aggregate_id, 0),
+                        ev.aggregate_version,
+                    )
             res.trace.append(StepTrace(
                 "events", True, ", ".join(res.event_types)))
         except (PermissionError, EventError) as exc:
@@ -251,8 +260,6 @@ class Agent:
         return res
 
     # ------------------------------------------------------------------ yardim
-    _version_hint: dict[str, int] = {}
-
     def _next_version(self, node_id: str) -> int:
         """Aggregate surumu. Graph yazimi tek yoldur; ajan yalnizca
         bir sonraki surumu hesaplar, uygulamaz."""
@@ -292,6 +299,17 @@ class Agent:
     def bump(self, node_id: str) -> None:
         self._version_hint[node_id] = self._version_hint.get(node_id, 0) + 1
 
+    def sync_version(self, node_id: str, version: int) -> None:
+        """Orkestrator: bu ajanin `node_id` uzerindeki ILK olayi version+1 olsun.
+
+        NEDEN: `_version_hint` ajana ozeldir. Ayni aggregate'e yazan iki farkli
+        ajan (MATEMATICIAN -> ADVERSARY -> VERIFIER) birbirinin surumunu
+        gormez; senkronize edilmezse `Graph.apply` payload celiskisi yazar ve
+        olay sessizce dusurulur. Graph'in `version[node]` degeri buraya
+        verilmelidir.
+        """
+        self._version_hint[node_id] = max(0, int(version))
+
     def to_events(self, data: Any, node_id: str = "",
                   correlation_id: str = "", start_version: int = 1
                   ) -> list[Event]:
@@ -303,16 +321,19 @@ class Agent:
                     correlation_id: str) -> Event:
         """Ortak zarf kurulumu. Tum provenance burada dolar (INV-13)."""
         self.assert_can_emit(event_type)
+        actual_family = (
+            getattr(self._model, "family", None) or self.model_family
+        )
         return Event(
             event_type=event_type,
             aggregate_id=aggregate_id,
             aggregate_version=version,
             actor_role=self.ROLE_ID,
             actor_agent_id=self.agent_id,
-            model_family=self.model_family,
+            model_family=actual_family,
             sampling_seed=self.seed,
             sampling_temperature=(self.role_spec.temperature
-                                 if self.role_spec else 0.2),
+                                  if self.role_spec else 0.2),
             prompt_hash=prompt_hash(self.system_prompt),
             toolchain=self.toolchain,
             correlation_id=correlation_id or aggregate_id,

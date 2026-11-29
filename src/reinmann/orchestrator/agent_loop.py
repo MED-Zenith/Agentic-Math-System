@@ -89,6 +89,7 @@ def select_next_milestone(
     milestone_pool: Optional[list[dict[str, Any]]] = None,
     novel_seeds: Optional[list[dict[str, Any]]] = None,
     rng: Optional[random.Random] = None,
+    domain: str = "all",
 ) -> dict[str, Any]:
     """
     Intelligent milestone and exploration selector (Phase 13.3):
@@ -104,12 +105,17 @@ def select_next_milestone(
     # 2. Retrieve open gaps
     open_gaps = gap_tracker.get_priority_gaps(limit=3) if gap_tracker else []
 
-    seeds = novel_seeds if novel_seeds is not None else get_novel_conjecture_seeds()
-    pool = milestone_pool if milestone_pool is not None else get_milestone_curriculum()
+    seeds = novel_seeds if novel_seeds is not None else get_novel_conjecture_seeds(domain=domain)
+    pool = milestone_pool if milestone_pool is not None else get_milestone_curriculum(domain=domain)
 
     # 3. 20% Novel conjecture exploration
     if r < 0.20:
-        chosen_seed = (rng.choice(seeds) if rng else random.choice(seeds)) if seeds else None
+        unverified_seeds = [
+            s for s in seeds
+            if proof_dag.count_verified_with_signature(compute_mathematical_signature(s.get("target_statement") or s.get("title", ""))) == 0
+        ]
+        target_seeds = unverified_seeds if unverified_seeds else seeds
+        chosen_seed = (rng.choice(target_seeds) if rng else random.choice(target_seeds)) if target_seeds else None
         if chosen_seed:
             item = dict(chosen_seed)
             item["selection_mode"] = "NOVEL_CONJECTURE"
@@ -124,13 +130,32 @@ def select_next_milestone(
         item["selection_mode"] = "GAP_CLOSURE"
         return item
 
-    # 5. 20% Unattempted Milestone Pool (excluding recent verified signatures)
-    available_milestones: list[dict[str, Any]] = []
-    for m in pool:
-        stmt = m.get("target_statement") or m.get("prompt") or ""
-        sig = compute_mathematical_signature(stmt)
-        if sig not in recent_verified and proof_dag.count_verified_with_signature(sig) < 3:
-            available_milestones.append(m)
+    # 5. 20% Unattempted Milestone Pool: prioritize zero-verified milestones first
+    unattempted = [
+        m for m in pool
+        if compute_mathematical_signature(m.get("target_statement") or m.get("prompt") or "") not in recent_verified
+        and proof_dag.count_verified_with_signature(compute_mathematical_signature(m.get("target_statement") or m.get("prompt") or "")) == 0
+    ]
+    if unattempted:
+        available_milestones = unattempted
+    else:
+        # Prioritize unattempted novel seeds / RH attacks before re-verifying curriculum pool
+        unverified_seeds = [
+            s for s in seeds
+            if proof_dag.count_verified_with_signature(compute_mathematical_signature(s.get("target_statement") or s.get("title", ""))) == 0
+        ]
+        if unverified_seeds:
+            chosen = (rng.choice(unverified_seeds) if rng else random.choice(unverified_seeds))
+            item = dict(chosen)
+            item["selection_mode"] = "NOVEL_CONJECTURE"
+            item["is_novel"] = True
+            return item
+
+        available_milestones = [
+            m for m in pool
+            if compute_mathematical_signature(m.get("target_statement") or m.get("prompt") or "") not in recent_verified
+            and proof_dag.count_verified_with_signature(compute_mathematical_signature(m.get("target_statement") or m.get("prompt") or "")) < 3
+        ]
 
     if available_milestones:
         chosen = (rng.choice(available_milestones) if rng else random.choice(available_milestones))
@@ -139,9 +164,14 @@ def select_next_milestone(
         item["is_novel"] = False
         return item
 
-    # 6. Fallback: If all milestones are saturated or redundant, select a novel seed
-    if seeds:
-        chosen = (rng.choice(seeds) if rng else random.choice(seeds))
+    # 6. Fallback: If all milestones are saturated or redundant, prioritize unverified novel seeds
+    unverified_seeds = [
+        s for s in seeds
+        if proof_dag.count_verified_with_signature(compute_mathematical_signature(s.get("target_statement") or s.get("title", ""))) == 0
+    ]
+    target_seeds = unverified_seeds if unverified_seeds else seeds
+    if target_seeds:
+        chosen = (rng.choice(target_seeds) if rng else random.choice(target_seeds))
         item = dict(chosen)
         item["selection_mode"] = "FALLBACK_NOVEL"
         item["is_novel"] = True
@@ -168,6 +198,7 @@ class AgentLoop:
         gap_tracker: Optional[GapTracker] = None,
         pre_proposal_gate: Optional[PreProposalGate] = None,
         max_retries_per_claim: int = 3,
+        domain: str = "all",
     ) -> None:
         self.proof_graph = ResearchGraph()
         self.spec_graph = SpeculationGraph(proof_graph=self.proof_graph)
@@ -184,6 +215,7 @@ class AgentLoop:
             else PreProposalGate(db_path=self.episode_store.db_path)
         )
         self.max_retries = max_retries_per_claim
+        self.domain = domain
 
     def run_episode(
         self,

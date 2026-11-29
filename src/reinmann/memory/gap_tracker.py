@@ -165,29 +165,79 @@ class GapTracker:
                 .replace("_", "\\_")
         )
 
-    def mark_resolved(self, problem_signature: str, missing_lemma: str) -> bool:
-        """Marks a gap as RESOLVED when the required lemma is verified."""
+    def mark_resolved(self, problem_signature: str, missing_lemma: str = "") -> bool:
+        """Marks a gap as RESOLVED when the required lemma or target problem is verified."""
         prob_sig = " ".join(problem_signature.strip().split())
         lemma_sig = " ".join(missing_lemma.strip().split())
+        if not prob_sig:
+            return False
 
         with self._lock, self._connect() as conn:
-            cursor = conn.execute(
-                """
-                UPDATE open_gaps
-                SET status = 'RESOLVED'
-                WHERE (problem_signature = ? OR problem_signature LIKE ? ESCAPE '\\')
-                  AND (missing_lemma = ? OR missing_lemma LIKE ? ESCAPE '\\')
-                  AND status = 'OPEN';
-                """,
-                (
-                    prob_sig,
-                    f"%{self._escape_like(prob_sig)}%",
-                    lemma_sig,
-                    f"%{self._escape_like(lemma_sig)}%",
-                ),
-            )
+            if lemma_sig:
+                cursor = conn.execute(
+                    """
+                    UPDATE open_gaps
+                    SET status = 'RESOLVED'
+                    WHERE (problem_signature = ? OR problem_signature LIKE ? ESCAPE '\\')
+                      AND (missing_lemma = ? OR missing_lemma LIKE ? ESCAPE '\\')
+                      AND status = 'OPEN';
+                    """,
+                    (
+                        prob_sig,
+                        f"%{self._escape_like(prob_sig)}%",
+                        lemma_sig,
+                        f"%{self._escape_like(lemma_sig)}%",
+                    ),
+                )
+            else:
+                cursor = conn.execute(
+                    """
+                    UPDATE open_gaps
+                    SET status = 'RESOLVED'
+                    WHERE (problem_signature = ? OR problem_signature LIKE ? ESCAPE '\\')
+                      AND status = 'OPEN';
+                    """,
+                    (
+                        prob_sig,
+                        f"%{self._escape_like(prob_sig)}%",
+                    ),
+                )
             conn.commit()
             return cursor.rowcount > 0
+
+    def increment_gap_attempt(
+        self,
+        gap_id: int,
+        episode_id: str = "",
+        max_attempts: int = 5,
+    ) -> Optional[GapRecord]:
+        """Increments attempt_count for a gap by ID and abandons it at max_attempts."""
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM open_gaps WHERE id = ?;",
+                (gap_id,),
+            ).fetchone()
+            if not row:
+                return None
+            new_attempts = int(row["attempt_count"] or 0) + 1
+            new_status = row["status"]
+            if new_attempts >= max_attempts and new_status == "OPEN":
+                new_status = "ABANDONED"
+                logger.warning(
+                    "Gap #%d (%s -> %s) reached %d attempts via closure loop. Marking as ABANDONED.",
+                    gap_id, row["problem_signature"], row["missing_lemma"], new_attempts,
+                )
+            conn.execute(
+                """
+                UPDATE open_gaps
+                SET attempt_count = ?, last_attempt_episode = ?, status = ?
+                WHERE id = ?;
+                """,
+                (new_attempts, episode_id or row["last_attempt_episode"], new_status, gap_id),
+            )
+            conn.commit()
+            updated = conn.execute("SELECT * FROM open_gaps WHERE id = ?;", (gap_id,)).fetchone()
+            return self._row_to_record(updated) if updated else None
 
     def mark_resolved_by_id(self, gap_id: int) -> bool:
         """Marks a gap as RESOLVED by its primary ID."""

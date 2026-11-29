@@ -1,0 +1,33 @@
+{
+  "task_name": "Reinmann Dataset Audit by GPT-6 Astra",
+  "trial_name": "Reinmann Dataset Audit by GPT-6 Astra-Run #1",
+  "trial_uri": "kbench://not-a-harbor-trial",
+  "task_id": {
+    "path": "kbench://not-a-harbor-task"
+  },
+  "task_checksum": "unknown (kbench)",
+  "config": {
+    "task": {
+      "path": "kbench://not-a-harbor-task"
+    }
+  },
+  "agent_info": {
+    "name": "kaggle-benchmarks",
+    "version": "0.6.1",
+    "model_info": {
+      "name": "openai/gpt-6-astra"
+    }
+  },
+  "agent_result": {
+    "n_input_tokens": 1639,
+    "n_output_tokens": 8641,
+    "cost_usd": 0.44844
+  },
+  "verifier_result": {
+    "rewards": {
+      "score": 1.0
+    }
+  },
+  "started_at": "2026-10-04T19:59:46.340130Z",
+  "finished_at": "2026-10-04T20:02:43.143793Z"
+}

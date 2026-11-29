@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from .model import (
+    AlgebrizingBarrierError,
     ConceptRecord,
     ConditionalToUnconditionalPromotionError,
     ContourShiftWithoutTailBoundError,
@@ -28,12 +29,18 @@ from .model import (
     FirewallViolationError,
     GraphEdge,
     GraphNode,
+    HeuristicSATTimeAsComplexityProofError,
+    ImplicitPvsNPAssumptionError,
     ImplicitRHAssumptionError,
     ImplicitRHViaZeroDistributionError,
+    MonotoneToGeneralCircuitOverreachError,
+    NaturalProofsBarrierError,
     NodeKind,
     NodeStatus,
     NumericalEvidenceAsProofError,
+    PolynomialHierarchyCollapseOverreachError,
     RedundantVerificationError,
+    RelativizingArgumentError,
     SpeculationStatus,
     ZeroSimplicityAssumptionError,
 )
@@ -70,6 +77,16 @@ IMPLICIT_RH_PATTERNS = [
     r"(?i)\bself-adjoint\s+operator\s+with\s+eigenvalues\s+equal\s+to\s+gamma\b",
 ]
 
+# Döngüsel P vs NP / Örtük Karmaşıklık Ayrımı Kalıpları
+IMPLICIT_PVSNP_PATTERNS = [
+    r"(?i)\bassume\s+p\s*!=\s*np\b",
+    r"(?i)\bassuming\s+p\s*!=\s*np\b",
+    r"(?i)\bassume\s+p\s*=\s*np\b",
+    r"(?i)\bassuming\s+p\s*=\s*np\b",
+    r"(?i)\bassume\s+np\s*(?:not\s+in|⊄|\\not\\subset)\s*p/poly\b",
+    r"(?i)\bassuming\s+(?:the\s+)?exponential\s+time\s+hypothesis\s+holds\s+unconditionally\b",
+]
+
 # NC-9: Sıfır Dağılımı Kalıpları (ImplicitRHViaZeroDistributionError)
 RH_DISTRIBUTION_PATTERNS = [
     r"(?i)\ball\s+zeros\s+lie\s+on\s+(the\s+)?critical\s+line\b",
@@ -87,17 +104,24 @@ CONDITIONAL_TYPES = {
     "KNOWN_CONDITIONAL_ON_RH",
     "KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS",
     "KNOWN_CONDITIONAL_ON_ZERO_DENSITY",
+    "KNOWN_CONDITIONAL_ON_P_NEQ_NP",
+    "KNOWN_CONDITIONAL_ON_ETH",
+    "KNOWN_CONDITIONAL_ON_SETH",
+    "KNOWN_CONDITIONAL_ON_NP_NOT_IN_PPOLY",
     NodeStatus.KNOWN_CONDITIONAL.value,
     NodeStatus.KNOWN_CONDITIONAL_ON_RH.value,
     NodeStatus.KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS.value,
     NodeStatus.KNOWN_CONDITIONAL_ON_ZERO_DENSITY.value,
+    NodeStatus.KNOWN_CONDITIONAL_ON_P_NEQ_NP.value,
+    NodeStatus.KNOWN_CONDITIONAL_ON_ETH.value,
+    NodeStatus.KNOWN_CONDITIONAL_ON_SETH.value,
+    NodeStatus.KNOWN_CONDITIONAL_ON_NP_NOT_IN_PPOLY.value,
 }
 
 # NC-11: Euler Çarpımı Anahtar Kelimeleri ve Tanım Bölgesi
 EULER_KEYWORDS = [
     "euler product",
     "euler-product",
-    "∏",
     "prime product",
     "product over primes",
 ]
@@ -165,6 +189,55 @@ NUMERICAL_PATTERNS = [
     r"(?i)\bnumerical\s+calculation\s+establishes\s+the\s+theorem\b",
 ]
 
+# NC-17: Görecelileştirme (Baker-Gill-Solovay 1975) Kalıpları
+RELATIVIZING_PATTERNS = [
+    r"(?i)\bpure\s+diagonalization\s+proves\s+p\s*!=\s*np\b",
+    r"(?i)\buniversal\s+turing\s+machine\s+simulation\s+alone\s+separates\s+p\s+and\s+np\b",
+    r"(?i)\bblack-box\s+oracle\s+simulation\s+proves\s+p\s*!=\s*np\b",
+    r"(?i)\bby\s+standard\s+step-by-step\s+diagonalization\s+over\s+all\s+polynomial\s+time\s+machines\s+we\s+conclude\s+p\s*!=\s*np\b",
+    r"(?i)\brelativizing\s+(?:argument|diagonalization)\s+(?:unconditionally\s+)?(?:proves|separates)\s+p\s*(?:!=|=)\s*np\b",
+]
+
+# NC-18: Doğal İspatlar (Razborov-Rudich 1997) Kalıpları
+NATURAL_PROOFS_PATTERNS = [
+    r"(?i)\bconstructive\s+and\s+large\s+boolean\s+property\s+proves\s+np\s*(?:not\s+in|⊄|\\not\\subset)\s*p/poly\b",
+    r"(?i)\bnatural\s+combinatorial\s+property\s+separates\s+p/poly\b",
+    r"(?i)\blargeness\s+and\s+constructivity\s+directly\s+yield\s+superpolynomial\s+general\s+circuit\s+lower\s+bounds\b",
+    r"(?i)\bnatural\s+proof\s+(?:unconditionally\s+)?(?:proves|separates)\s+(?:p\s*!=\s*np|np\s*(?:not\s+in|⊄|\\not\\subset)\s*p/poly)\b",
+]
+
+# NC-19: Cebirselleştirme (Aaronson-Wigderson 2009) Kalıpları
+ALGEBRIZING_PATTERNS = [
+    r"(?i)\bpure\s+low-degree\s+extension\s+arithmetization\s+proves\s+p\s*!=\s*np\b",
+    r"(?i)\bapplying\s+ip\s*=\s*pspace\s+arithmetization\s+directly\s+separates\s+p\s+from\s+np\b",
+    r"(?i)\bmultilinear\s+extension\s+alone\s+(?:without\s+non-algebrizing\s+)?(?:proves|separates)\s+p\s*(?:!=|from)\s*np\b",
+    r"(?i)\balgebrizing\s+(?:argument|arithmetization)\s+(?:alone\s+)?(?:proves|separates)\s+p\s*!=\s*np\b",
+]
+
+# NC-20: Monoton -> Genel Devre Aşırı Genellemesi (Tardos 1988) Kalıpları
+MONOTONE_TO_GENERAL_PATTERNS = [
+    r"(?i)\bmonotone\s+circuit\s+lower\s+bound\s+for\s+clique\s+directly\s+proves\s+p\s*!=\s*np\b",
+    r"(?i)\bsince\s+clique\s+requires\s+superpolynomial\s+monotone\s+circuits\s*,?\s*therefore\s+clique\s+is\s+not\s+in\s+p\b",
+    r"(?i)\brazborov\s+monotone\s+bound\s+implies\s+general\s+circuit\s+lower\s+bound\b",
+    r"(?i)\bmonotone\s+circuit\s+lower\s+bound\s+implies\s+(?:general\s+circuit|p\s*!=\s*np|np\s*not\s+in\s*p/poly)\b",
+]
+
+# NC-21: Sonlu SAT / Doğruluk Tablosu Kanıt İddiası Kalıpları
+HEURISTIC_SAT_PATTERNS = [
+    r"(?i)\bchecked\s+all\s+3-?sat\s+instances\s+up\s+to\s+n\s*=\s*\d+",
+    r"(?i)\bempirical\s+sat\s+solver\s+exponential\s+runtime\s+proves\s+p\s*!=\s*np\b",
+    r"(?i)\bexhaustive\s+truth\s+table\s+check\s+for\s+n\s*<=\s*\d+.*\b(?:proves|establishes)\b",
+    r"(?i)\btested\s+all\s+boolean\s+circuits\s+up\s+to\s+n\s*=\s*\d+\s+(?:hence|therefore|proving)\s+p\s*!=\s*np\b",
+]
+
+# NC-22: Polinom Hiyerarşisi Çöküşü Koşulsuz Varsayım Kalıpları
+PH_COLLAPSE_PATTERNS = [
+    r"(?i)\bassuming\s+(?:that\s+)?(?:the\s+)?polynomial\s+hierarchy\s+does\s+not\s+collapse\b",
+    r"(?i)\bassuming\s+sigma_?2\^?p\s*!=\s*pi_?2\^?p\s+we\s+unconditionally\b",
+    r"(?i)\bassuming\s+p\s*!=\s*np\s+holds\s+we\s+deduce\s+unconditionally\b",
+    r"(?i)\bsince\s+ph\s+does\s+not\s+collapse\s*,?\s*we\s+conclude\s+unconditionally\b",
+]
+
 
 def _has_explicit_domain_bound(statement: str) -> bool:
     """NC-11: Re(s) > 1 veya sigma > 1 tanım bölgesi sınırı var mı denetler."""
@@ -179,6 +252,19 @@ def _has_explicit_domain_bound(statement: str) -> bool:
         r"(?i)\bRe\(s\)\s*=\s*2\b",
     ]
     return any(re.search(pat, statement) for pat in bound_patterns)
+
+
+def _has_unicode_euler_product(statement: str) -> bool:
+    """NC-11: Unicode ∏ yalnızca asal sayılar / p^{-s} üzerinden Euler çarpımı ise eşleşir; sonlu matris/kombinatorik çarpımları (ör. perm_n) hariç tutar."""
+    if "∏" not in statement:
+        return False
+    return bool(
+        re.search(
+            r"∏\s*(?:_\{?\s*(?:p|q|prime)\b|[^\n]{0,48}(?:p\s*\^\s*\{?\s*-?\s*s|prime))",
+            statement,
+            re.IGNORECASE,
+        )
+    )
 
 
 def _has_remainder_bound(statement: str) -> bool:
@@ -225,11 +311,22 @@ class VerificationFirewall:
         ambient_theory: str = "ComplexAnalysis",
     ) -> ObligationRecord:
         """Sezgisel iddiayı kesin yükümlülüklere derler ve döngüsellik tarar."""
-        # Gizli RH varsayımı denetimi
+        # Gizli RH ve P vs NP varsayımı denetimi
         combined_text = (target_statement + " " + " ".join(assumptions)).lower()
         for pat in IMPLICIT_RH_PATTERNS:
             if re.search(pat, combined_text):
                 reason = f"Döngüsel / Örtük RH varsayımı tespit edildi: '{pat}'"
+                logger.warning("ObligationCompiler: %s", reason)
+                return ObligationRecord(
+                    target_claim=target_statement,
+                    ambient_theory=ambient_theory,
+                    explicit_assumptions=assumptions,
+                    is_circular=True,
+                    circularity_reason=reason,
+                )
+        for pat in IMPLICIT_PVSNP_PATTERNS:
+            if re.search(pat, combined_text):
+                reason = f"Döngüsel / Örtük P vs NP varsayımı tespit edildi: '{pat}'"
                 logger.warning("ObligationCompiler: %s", reason)
                 return ObligationRecord(
                     target_claim=target_statement,
@@ -315,7 +412,7 @@ class VerificationFirewall:
                 )
 
         # 3. NC-11: EulerProductOutsideDomainError
-        has_euler = any(k in stmt_lower for k in EULER_KEYWORDS)
+        has_euler = any(k in stmt_lower for k in EULER_KEYWORDS) or _has_unicode_euler_product(statement)
         if has_euler:
             if re.search(r"(?i)\bcritical\s+strip\b", statement) or re.search(r"(?i)0\s*<\s*Re\(s\)\s*<\s*1", statement):
                 raise EulerProductOutsideDomainError(
@@ -371,6 +468,74 @@ class VerificationFirewall:
                 raise DefinitionDriftError(
                     f"NC-16 ihlali: Sertifika tanım hash uyuşmazlığı: {cert_bound_hash} != {expected_hash}!"
                 )
+
+        # 9-11: Scoped per-clause NC-17..NC-19 exemption checks so a disclaimer in one
+        # sentence cannot excuse an unexempted barrier-violating claim in another sentence.
+        # Separator avoids breaking decimals (3.1) or != operators (p != np).
+        if not is_conditional:
+            def _local_clause_lower(start: int, end: int) -> str:
+                left = 0
+                for sep in re.finditer(r"(?<!\d)\.(?!\d)|!(?!=)|\?+|\r?\n+", statement[:start]):
+                    left = sep.end()
+                m_right = re.search(r"(?<!\d)\.(?!\d)|!(?!=)|\?+|\r?\n+", statement[end:])
+                right = end + m_right.start() if m_right else len(statement)
+                return statement[left:right].lower()
+
+            # 9. NC-17: RelativizingArgumentError (Baker-Gill-Solovay 1975)
+            rel_exempt = ("non-relativizing", "nonrelativizing", "relativization barrier", "fails to relativize", "cannot prove p != np")
+            for pat in RELATIVIZING_PATTERNS:
+                m = re.search(pat, statement)
+                if m and not any(tok in _local_clause_lower(m.start(), m.end()) for tok in rel_exempt):
+                    raise RelativizingArgumentError(
+                        f"NC-17 ihlali: Baker-Gill-Solovay görecelileştirme engeli aşılmadan saf kara-kutu/köşegenleştirme P vs NP iddiası: '{pat}'"
+                    )
+
+            # 10. NC-18: NaturalProofsBarrierError (Razborov-Rudich 1997)
+            nat_exempt = ("non-natural", "nonnatural", "restricted to ac0", "restricted to ac^0", "restricted to monotone", "in ac^0", "in ac0")
+            for pat in NATURAL_PROOFS_PATTERNS:
+                m = re.search(pat, statement)
+                if m and not any(tok in _local_clause_lower(m.start(), m.end()) for tok in nat_exempt):
+                    raise NaturalProofsBarrierError(
+                        f"NC-18 ihlali: Razborov-Rudich doğal ispatlar engeli (yapılabilirlik + büyüklük vs PRF) ele alınmadan P/poly iddiası: '{pat}'"
+                    )
+
+            # 11. NC-19: AlgebrizingBarrierError (Aaronson-Wigderson 2009)
+            alg_exempt = ("exploits non-algebrizing", "via non-algebrizing", "non-algebrizing property", "algebrization barrier")
+            for pat in ALGEBRIZING_PATTERNS:
+                m = re.search(pat, statement)
+                if m:
+                    loc = _local_clause_lower(m.start(), m.end())
+                    has_alg_exempt = (
+                        any(tok in loc for tok in alg_exempt)
+                        and "without non-algebrizing" not in loc
+                    )
+                    if not has_alg_exempt:
+                        raise AlgebrizingBarrierError(
+                            f"NC-19 ihlali: Aaronson-Wigderson cebirselleştirme engeli aşılmadan saf düşük dereceli polinom uzantısı ile P vs NP iddiası: '{pat}'"
+                        )
+
+        # 12. NC-20: MonotoneToGeneralCircuitOverreachError (Tardos 1988)
+        for pat in MONOTONE_TO_GENERAL_PATTERNS:
+            if re.search(pat, statement):
+                raise MonotoneToGeneralCircuitOverreachError(
+                    f"NC-20 ihlali: Monoton devre alt sınırından (Tardos 1988 ayrımı olmadan) doğrudan genel P/poly veya P != NP çıkarımı: '{pat}'"
+                )
+
+        # 13. NC-21: HeuristicSATTimeAsComplexityProofError
+        if target_status_str in ("VERIFIED", "KNOWN_THEOREM"):
+            for pat in HEURISTIC_SAT_PATTERNS:
+                if re.search(pat, statement):
+                    raise HeuristicSATTimeAsComplexityProofError(
+                        f"NC-21 ihlali: Sonlu n doğruluk tablosu taraması veya ampirik SAT çalışma süresi asimptotik teorem kanıtı ({target_status_str}) sayılamaz!"
+                    )
+
+        # 14. NC-22: PolynomialHierarchyCollapseOverreachError
+        if not is_conditional:
+            for pat in PH_COLLAPSE_PATTERNS:
+                if re.search(pat, statement):
+                    raise PolynomialHierarchyCollapseOverreachError(
+                        f"NC-22 ihlali: Polinom Hiyerarşisinin (PH) çökmediği veya P != NP koşullu etiket olmadan varsayılamaz: '{pat}'"
+                    )
 
     def verify(
         self,
@@ -468,6 +633,8 @@ class VerificationFirewall:
         )
 
         if obl.is_circular:
+            if "P vs NP" in obl.circularity_reason:
+                raise ImplicitPvsNPAssumptionError(obl.circularity_reason)
             raise ImplicitRHAssumptionError(obl.circularity_reason)
 
         # Görev 13.1: Redundant Verification Rejection (3+ kez doğrulanmış imza yasak)
@@ -542,6 +709,18 @@ class VerificationFirewall:
 
         # 2. Lean 4 Doğrulaması Denetimi
         if lean_code:
+            # Aksiyom İzin Listesi Denetimi (ÖNCE): kullanılan aksiyomlar
+            # doğrudan izin listesine karşı denetlenir. SorryPolicy "axiom"
+            # konstruktunu da yakaladığı için sonradan çalıştırılırsa bu
+            # özgül mesajı gölgeler (2026-10-19 test düzeltmesi).
+            if used_axioms:
+                disallowed = set(used_axioms) - self.allowed_axioms
+                if disallowed:
+                    raise PermissionError(
+                        f"İzinsiz Lean aksiyomları tespit edildi: {disallowed}! "
+                        f"İzin verilenler: {self.allowed_axioms}"
+                    )
+
             # sorry / sorryAx ve SorryPolicy (Özellik 2.4) denetimi
             from ..verify.novel_math import SorryPolicy
             sorry_res = SorryPolicy().check_promotion(lean_code)
@@ -550,15 +729,6 @@ class VerificationFirewall:
                     f"Lean kodunda tamamlanmamış kanıt adımı veya yasaklı yapı tespit edildi: "
                     f"{sorry_res.reason or 'sorry / sorryAx'}!"
                 )
-
-            # Aksiyom İzin Listesi Denetimi
-            if used_axioms:
-                disallowed = set(used_axioms) - self.allowed_axioms
-                if disallowed:
-                    raise PermissionError(
-                        f"İzinsiz Lean aksiyomları tespit edildi: {disallowed}! "
-                        f"İzin verilenler: {self.allowed_axioms}"
-                    )
 
             # GLM audit F2.2 — KERNELSİZ VERIFIED YOLU KAPALI (INV-01):
             # Yukarıdaki denetimler yalnızca STATİK metin taramasıdır; Lean 4

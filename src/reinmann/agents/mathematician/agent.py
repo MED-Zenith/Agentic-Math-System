@@ -30,7 +30,6 @@ class Mathematician(Agent):
     PROMPT_NAME = "mathematician"
     SCHEMA_NAME = "proof_attempt"
     OUTPUT_EVENTS = (
-        "E:LemmaDecomposed",
         "E:ProofStepPublished",
         "E:AssumptionDeclared",
         "E:ProofSuperseded",
@@ -40,7 +39,7 @@ class Mathematician(Agent):
         "E:SkepticVerdictIssued",
         "E:DefectReported",
         "E:ExperimentCompleted",
-        "E:VerifierAuditCompleted",
+        "E:VerdictIssued",
     )
     AGENT_KIND = "llm"
 
@@ -173,7 +172,8 @@ class Mathematician(Agent):
                 payload={
                     "step_id": step_agg,
                     "n": step_num,
-                    "statement": str(st.get("statement", "")),
+                    # Semada alan adi `text`; eski `statement` geri uyum icin.
+                    "statement": str(st.get("text") or st.get("statement") or ""),
                     "justification": str(st.get("justification", "")),
                     "claimed_status": str(st.get("status", "UNPROVED")),
                     "claim": str(data.get("claim", "")),
@@ -283,5 +283,45 @@ class Mathematician(Agent):
                     "sigma_hi": sigma_hi,
                     "panel_height": panel_height,
                 },
+            },
+        )
+
+    def request_circuit_complexity_inventory(
+        self,
+        func_spec: str = "PARITY",
+        n_vars: int = 4,
+    ) -> BusEvent:
+        """
+        P vs NP boru hatti: Deneyselci'den Boolean fonksiyonun sertifikali Fourier spektrumu,
+        derece (R/F2/F3), duyarlilik ve Karchmer-Wigderson derinlik analizini ister.
+        """
+        return BusEvent(
+            event_type=EventType.EXPERIMENT_REQUESTED,
+            emitter=self.role_id,
+            payload={
+                "caller": self.role_id,
+                "task_type": "certified_circuit_analysis",
+                "expression": f"circuit_analysis(func={func_spec}, n={n_vars})",
+                "params": {"func_spec": func_spec, "n_vars": n_vars},
+            },
+        )
+
+    def request_sat_resolution_audit(
+        self,
+        instance_spec: str = "PHP_2_3",
+        n_vars: int = 0,
+    ) -> BusEvent:
+        """
+        P vs NP ispat karmasikligi boru hatti: Deneyselci'den CNF / PHP uzerinde
+        sertifikali SAT veya yapilandirici Resolution curutmesi ister.
+        """
+        return BusEvent(
+            event_type=EventType.EXPERIMENT_REQUESTED,
+            emitter=self.role_id,
+            payload={
+                "caller": self.role_id,
+                "task_type": "certified_sat_resolution",
+                "expression": f"sat_resolution(instance={instance_spec})",
+                "params": {"instance": instance_spec, "n_vars": n_vars},
             },
         )

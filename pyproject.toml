@@ -34,6 +34,14 @@ llm-api   = ["httpx>=0.27"]
 # hiçbir grupta beyan edilmiyordu (taze kurulumda import çökmesi).
 verify = ["sympy>=1.12", "mpmath>=1.3", "python-flint>=0.9.0"]
 
+# P vs NP ve hesaplamali karmasiklik arastirma cozuculeri (CPU, sifir maliyet)
+complexity = [
+  "z3-solver>=4.13",
+  "python-sat>=1.8",
+  "scipy>=1.13",
+  "galois>=0.4",
+]
+
 # Uretim kalitesi (karsi ornek, tarama, sertifika)
 compute = ["numpy>=1.26", "numba>=0.59"]
 
@@ -74,4 +82,7 @@ target-version = "py311"
 # scriptleridir (Kaggle/OpenRouter cagrilari) — pytest bunlari toplamasin.
 # Koleksiyon yalnizca tests/ altinda.
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
+markers = [
+  "slow: agır FLINT/Arb kontur entegrasyonu veya canli alt-surec testleri (hizli kosu icin: pytest -m 'not slow')",
+]

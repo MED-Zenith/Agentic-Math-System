@@ -1,0 +1,26 @@
+{
+  "library": "FrontierLeanV5",
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "base_module": "FrontierLeanV5.V5Foundations",
+  "verified_count": 1,
+  "modules": [
+    {
+      "module_name": "FrontierLeanV5.Verified.PVSNP_HYP_W07_V5_MCSP_L_01_7485306C",
+      "file_path": "C:\\Users\\cagla\\OneDrive\\Belgeler\\GitHub\\Reinmann\\proofs\\frontier_lean_v5\\FrontierLeanV5\\Verified\\PVSNP_HYP_W07_V5_MCSP_L_01_7485306C.lean",
+      "claim_id": "PVSNP_HYP_W07_V5_MCSP_L_01_7485306C",
+      "goal_node_id": "",
+      "title": "Exact MCSP locality calibration with a strictly conditional magnification interface",
+      "source_sha256": "00a8c3496130d8a03d793762e382e5017f053247473fb6423f973baf297f63a8",
+      "imported_modules": [
+        "FrontierLeanV5.ComplexityClasses",
+        "FrontierLeanV5.AlgebraicVP",
+        "FrontierLeanV5.V5Foundations"
+      ],
+      "namespaces": [],
+      "exported_theorems": [
+        "mcsp_locality_calibration : (2 : ℕ) ^ 12 = 4096 ∧ (8 : ℕ) * 8 = 64 ∧ (8 : ℕ) * 8 < (2 : ℕ) ^ 12 ∧ (2 : ℕ) ^ 12 - (8 : ℕ) * 8 = 4032 ∧ (2 : ℚ) ^ 12 / ((8 : ℚ) * 8) ..."
+      ],
+      "promoted_at": 1795694518.004252
+    }
+  ]
+}

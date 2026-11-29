@@ -1,0 +1,16 @@
+{
+  "id": "muhafz/eye-sharpv1-pro-qwen35-aime-diagnostic-3k",
+  "title": "EYE SharpV1 Pro Qwen35 AIME Diagnostic 3K",
+  "code_file": "aime_benchmark_eval.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "kernel_sources": [
+    "muhafz/eye-sharpv1-pro-qwen35-9b-trainer"
+  ],
+  "competition_sources": []
+}

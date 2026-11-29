@@ -1,0 +1,11 @@
+{
+  "id": "muhafz/reinmann-t4-x2-system",
+  "title": "Reinmann T4 x2 system",
+  "code_file": "clear.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": false,
+  "keywords": []
+}

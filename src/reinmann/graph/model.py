@@ -33,6 +33,10 @@ class NodeStatus(str, Enum):
     KNOWN_CONDITIONAL_ON_RH = "KNOWN_CONDITIONAL_ON_RH"
     KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS = "KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS"
     KNOWN_CONDITIONAL_ON_ZERO_DENSITY = "KNOWN_CONDITIONAL_ON_ZERO_DENSITY"
+    KNOWN_CONDITIONAL_ON_P_NEQ_NP = "KNOWN_CONDITIONAL_ON_P_NEQ_NP"
+    KNOWN_CONDITIONAL_ON_ETH = "KNOWN_CONDITIONAL_ON_ETH"
+    KNOWN_CONDITIONAL_ON_SETH = "KNOWN_CONDITIONAL_ON_SETH"
+    KNOWN_CONDITIONAL_ON_NP_NOT_IN_PPOLY = "KNOWN_CONDITIONAL_ON_NP_NOT_IN_PPOLY"
     KERNEL_CHECKED = "S:KERNEL_CHECKED"
     KERNEL_CHECKED_CONDITIONAL = "S:KERNEL_CHECKED_CONDITIONAL"
 
@@ -134,6 +138,41 @@ class DefinitionDriftError(PermissionError, ValueError):
     pass
 
 
+class ImplicitPvsNPAssumptionError(ImplicitRHAssumptionError):
+    """Döngüsel / örtük P != NP, P = NP veya NP not in P/poly varsayımı tespit edildiğinde fırlatılır."""
+    pass
+
+
+class RelativizingArgumentError(ValueError):
+    """NC-17: Baker-Gill-Solovay (1975) görecelileştirme engelini aşmayan saf kara-kutu / köşegenleştirme P vs NP iddiası."""
+    pass
+
+
+class NaturalProofsBarrierError(ValueError):
+    """NC-18: Razborov-Rudich (1997) doğal ispatlar engelini aşmadan P/poly üzerinde doğal özellik ile alt sınır iddiası."""
+    pass
+
+
+class AlgebrizingBarrierError(ValueError):
+    """NC-19: Aaronson-Wigderson (2009) cebirselleştirme engelini aşmadan düşük dereceli polinom uzantısı ile P != NP iddiası."""
+    pass
+
+
+class MonotoneToGeneralCircuitOverreachError(ValueError):
+    """NC-20: Monoton devre alt sınırından (Tardos 1988 ayrımı olmadan) doğrudan genel P/poly veya P != NP çıkarma hatası."""
+    pass
+
+
+class HeuristicSATTimeAsComplexityProofError(PermissionError):
+    """NC-21: Sonlu n doğruluk tablosu taramasını veya ampirik SAT çözücü süresini asimptotik P vs NP kanıtı sayma girişimi."""
+    pass
+
+
+class PolynomialHierarchyCollapseOverreachError(ValueError):
+    """NC-22: Koşullu etiket olmadan Polinom Hiyerarşisinin çöküp çökmediğini koşulsuz varsayma hatası."""
+    pass
+
+
 class SpeculationStatus(str, Enum):
     """GPT-6 Astra Faz 2 Çok Boyutlu Keşif Durum Modeli (P2.0).
 
@@ -152,6 +191,10 @@ class SpeculationStatus(str, Enum):
     KNOWN_CONDITIONAL_ON_RH = "KNOWN_CONDITIONAL_ON_RH"
     KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS = "KNOWN_CONDITIONAL_ON_SIMPLE_ZEROS"
     KNOWN_CONDITIONAL_ON_ZERO_DENSITY = "KNOWN_CONDITIONAL_ON_ZERO_DENSITY"
+    KNOWN_CONDITIONAL_ON_P_NEQ_NP = "KNOWN_CONDITIONAL_ON_P_NEQ_NP"
+    KNOWN_CONDITIONAL_ON_ETH = "KNOWN_CONDITIONAL_ON_ETH"
+    KNOWN_CONDITIONAL_ON_SETH = "KNOWN_CONDITIONAL_ON_SETH"
+    KNOWN_CONDITIONAL_ON_NP_NOT_IN_PPOLY = "KNOWN_CONDITIONAL_ON_NP_NOT_IN_PPOLY"
 
 
 @dataclass

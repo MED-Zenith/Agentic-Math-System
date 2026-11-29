@@ -50,6 +50,8 @@ try:
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 except Exception:
     pass
+# v9 dersibiri: T4 fragmentasyonu — OOM onleme (torch import ONCE)
+os.environ['PYTORCH_CUDA_ALLOC_CONF'] = 'expandable_segments:True'
 print('=' * 70)
 print('REINMANN 27B QLoRA — T4 x2 WORKER BAŞLATILIYOR')
 print('=' * 70)
@@ -140,16 +142,15 @@ assert len(dataset_items) > 5000, f'Beklenmedik satir sayisi: {len(dataset_items
 sys.stdout.flush()"""
 
 
-C5_TOKENIZER = r"""# === 5. TOKENIZER + REINMANN ÖZEL TOKENLARI ===
+C5_TOKENIZER = r"""# === 5. TOKENIZER ===
+# v9 dersibiri: 12 'REINMANN ozel tokeni' + resize_token_embeddings GPU0'da
+# 4.73 GiB fp32 embedding ayirmaya calisirken OOM'u patlatti. v5-Gold verisi
+# duz metin (<user>/<assistant> ISLIGI degil) kullandigi icin ozel token
+# GEREKSIZDIR -> eklemiyoruz, embedding'i buyutmuyoruz (4.7+ GB tasarruf).
 from transformers import AutoTokenizer
 tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, trust_remote_code=True)
 tokenizer.pad_token = tokenizer.eos_token
-REINMANN_SPECIAL_TOKENS = [
-    '<scratchpad>', '</scratchpad>', '<claim>', '</claim>',
-    '<tool_request>', '</tool_request>', '<self_check>', '</self_check>',
-    '<nc_violation>', '</nc_violation>', '<verified>', '<rejected>',
-]
-print(f'Eklelenen ozel token: {tokenizer.add_special_tokens({"additional_special_tokens": REINMANN_SPECIAL_TOKENS})}')
+print(f'Tokenizer hazir: sozluk {len(tokenizer):,} token (embedding resize YOK)')
 sys.stdout.flush()"""
 
 
@@ -177,7 +178,8 @@ except Exception as exc:
         device_map='auto', trust_remote_code=True)
 
 model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
-model.resize_token_embeddings(len(tokenizer))
+# v9 dersibiri: resize_token_embeddings KALDIRILDI (4.73 GiB fp32 ayirim GPU0'da
+# OOM patlatti; ozel token eklenmedigi icin resize gereksiz).
 model.config.use_cache = False
 
 lora_config = LoraConfig(

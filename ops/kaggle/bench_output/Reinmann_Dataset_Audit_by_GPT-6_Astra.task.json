@@ -1,0 +1,6 @@
+{
+  "versionNumber": 1,
+  "name": "Reinmann Dataset Audit by GPT-6 Astra",
+  "description": "Exhaustive audit and gap analysis of the Reinmann Master Dataset curriculum",
+  "definition": "@kbench.task(name=\"Reinmann Dataset Audit by GPT-6 Astra\", description=\"Exhaustive audit and gap analysis of the Reinmann Master Dataset curriculum\")\ndef conduct_dataset_audit(llm) -> None:\n    print(\"=== REINMANN: DATASET GENERATION AUDIT (GPT-6 ASTRA) ===\")\n    response = llm.prompt(DATASET_AUDIT_PROMPT)\n    print(\"\\n\" + \"=\"*80)\n    print(\"GPT-6 ASTRA DATASET AUDIT REPORT:\")\n    print(\"=\"*80)\n    print(response)\n    print(\"=\"*80)\n    kbench.assertions.assert_in(\"DATASET\", str(response).upper())\n"
+}

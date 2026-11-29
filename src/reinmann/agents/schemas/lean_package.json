@@ -6,7 +6,9 @@
     "type",
     "target_id",
     "statement",
-    "lean_code"
+    "lean_code",
+    "sorry_free",
+    "ready_for_kernel"
   ],
   "properties": {
     "type": {
@@ -16,13 +18,26 @@
       ]
     },
     "target_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "statement": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "lean_code": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
+    },
+    "theorem_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sorry_free": {
+      "type": "boolean"
+    },
+    "ready_for_kernel": {
+      "type": "boolean"
     },
     "imports": {
       "type": "array",

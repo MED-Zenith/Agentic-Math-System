@@ -1,17 +1,26 @@
 # Rol -> model atamalari.
 #
 # KOD TABANINDA MODEL ADI SABIT YAZILMAZ. Model degistirmek buradaki
-# slot degistirmektir; kod degismez.
+# slot degistirmektir; kod degismez (INV-23).
 #
-# DIKKAT: tek slot birden fazla role atanabilir. Bu BILINCLI secimdir ve
-# docs/20 bolum 13'e gore "zayif bagimsizlik" olarak raporlanir. Gercek
-# bagimsizlik modelden degil DOGRULANABILIR YUZEYden gelir; `surfaces`
-# alani bu yuzden vardir.
+# === UCRETSIZ API MODU (2026-10-19 karari) ================================
+# Ozel model egitimi IPTAL edildi (Kaggle hesabi "resource abuse" gerekcesiyle
+# banlandi; kernel modeli public tunel ile SUNUYORDU — yasak). Reinmann artik
+# UCRETSIZ API kotalariyla calisir:
+#   - Birincil: OpenRouter ucretsiz modelleri (nvidia/nemotron-550b:free vb.)
+#   - Yedek   : OpenRouter 120B :free -> NVIDIA NIM (glm-5.3, nemotron-550b)
+#   - Fallback zinciri baglanti hatasinda OTTOMATIK devreye girer
+#     (providers/fallback.py); 429/503'te saglayici geri-cekilme yapar.
+#
+# BUTCE NOTU: ucretsiz uclarin cikti tavani ~8192 token'dir (saglayici
+# MAX_NUM_PREDICT ile kirpar). Bu yuzden num_predict=8192 kullanilir;
+# NVIDIA NIM yedeginde tavan 16384'e kadar cikabilir.
+# ============================================================================
 
 defaults:
-  temperature: 0.2
-  top_p: 1.0
-  num_predict: 700          # token butcesi (spec/llm_contract.json)
+  temperature: 0.6
+  top_p: 0.95
+  num_predict: 16384
 
 schema_files: src/reinmann/agents/schemas/
 
@@ -19,50 +28,55 @@ roles:
 
   # --- Matematiksel cekirdek -------------------------------------------
   R:MATHEMATICIAN:
-    slot: math-v3
-    temperature: 0.2
-    top_p: 1.0
-    num_predict: 900
+    slot: kimi-k3.1-pro
+    fallback_slot: [nemotron-3.5-super-vl, deepseek-v4.1-flash, nemotron-550b, mistral-large-4-1t-a52b, glm-5.3-flash, or-ernie-5.5-flash-free, or-nemotron-550b-free, or-nemotron-120b-free, or-nemotron-lightning-free, or-openrouter-free]
+    temperature: 0.6
+    top_p: 0.95
+    num_predict: 16384
     schema: proof_attempt
     output_schema: math_probe_v1
     prompt: src/reinmann/prompts/roles/mathematician.en.md
     surfaces: [A:UNJUSTIFIED_STEP, A:CONTEXT_LEAK, A:INDEPENDENT_REDUCTION]
 
   R:FORMALIZER:
-    slot: reinmann-formalizer-7b
-    temperature: 0.1          # Lean formalizasyonunda yuksek belirlilik
+    slot: nemotron-3.5-super-vl
+    fallback_slot: [deepseek-v4.1-flash, mistral-large-4-1t-a52b, nemotron-550b, minimax-m3.1-flash, kimi-k3.1-pro, or-nemotron-120b-free, or-openrouter-free]
+    temperature: 0.2
     top_p: 0.95
-    num_predict: 600
+    num_predict: 4096
     schema: lean_package
     output_schema: lean_package
     prompt: src/reinmann/prompts/roles/proof_engineer.en.md
     surfaces: [A:SCOPE_MISMATCH, A:TYPE_MISMATCH, A:HYPOTHESIS_UNMET]
 
   R:PROOF_ENGINEER:
-    slot: math-v3
-    temperature: 0.1          # Lean kodunda belirlilik ister
+    slot: nemotron-3.5-super-vl
+    fallback_slot: [deepseek-v4.1-flash, mistral-large-4-1t-a52b, nemotron-550b, minimax-m3.1-flash, kimi-k3.1-pro, or-nemotron-120b-free, or-openrouter-free]
+    temperature: 0.2
     top_p: 0.95
-    num_predict: 500
+    num_predict: 8192
     schema: lean_package
     output_schema: lean_package
     prompt: src/reinmann/prompts/roles/proof_engineer.en.md
     surfaces: [A:SCOPE_MISMATCH, A:TYPE_MISMATCH, A:HYPOTHESIS_UNMET]
 
   R:ADVERSARY:
-    slot: math-v3
-    temperature: 0.7          # cesitlilik icin yuksek varyans
+    slot: nemotron-3.5-super-vl
+    fallback_slot: [nemotron-550b, mistral-large-4-1t-a52b, or-nemotron-120b-free, or-openrouter-free]
+    temperature: 0.2
     top_p: 0.95
-    num_predict: 700
+    num_predict: 4096
     schema: attack_report
     output_schema: audit_report_v1
     prompt: src/reinmann/prompts/roles/adversary.en.md
     surfaces: [A:COUNTEREXAMPLE_CERTIFIED, A:BOUNDARY_CASE, A:EQUIVALENCE_TEST]
 
   R:ADVERSARIAL_AUDITOR:
-    slot: math-v3
-    temperature: 0.7
+    slot: nemotron-3.5-super-vl
+    fallback_slot: [nemotron-550b, mistral-large-4-1t-a52b, or-nemotron-120b-free, or-openrouter-free]
+    temperature: 0.2
     top_p: 0.95
-    num_predict: 700
+    num_predict: 4096
     schema: attack_report
     output_schema: audit_report_v1
     prompt: src/reinmann/prompts/roles/adversary.en.md
@@ -70,36 +84,42 @@ roles:
 
   # --- Epistemik denetim ------------------------------------------------
   R:SKEPTIC:
-    slot: math-v3
-    temperature: 0.3
-    num_predict: 600
+    slot: nemotron-3.5-super-vl
+    fallback_slot: [nemotron-550b, mistral-large-4-1t-a52b, or-nemotron-120b-free, or-openrouter-free]
+    temperature: 0.2
+    top_p: 0.95
+    num_predict: 8192
     schema: skeptic_review
     prompt: src/reinmann/prompts/roles/skeptic.en.md
     surfaces: [A:ASSUMPTION_DEPENDENCY, A:INDEPENDENT_REBUILD]
 
   R:VERIFIER:
-    slot: math-v3
-    temperature: 0.3
-    num_predict: 1200         # en uzun cikti: paket
+    slot: nemotron-3.5-super-vl
+    fallback_slot: [nemotron-550b, mistral-large-4-1t-a52b, or-nemotron-120b-free, or-openrouter-free]
+    temperature: 0.2
+    top_p: 0.95
+    num_predict: 8192
     schema: verifier_package
     prompt: src/reinmann/prompts/roles/verifier.en.md
     surfaces: [A:STRATEGY_ATTACK, A:LIBRARY_CONFLICT, A:INDEPENDENT_REBUILD]
 
   R:FORMATTER:
-    slot: reinmann-qwen35-slm
-    temperature: 0.1          # Format donusumunde yuksek belirlilik
+    slot: nemotron-3.5-super-vl
+    fallback_slot: [deepseek-v4.1-flash, mistral-large-4-1t-a52b, nemotron-550b, minimax-m3.1-flash, kimi-k3.1-pro, or-nemotron-120b-free, or-openrouter-free]
+    temperature: 0.1
     top_p: 0.95
-    num_predict: 500
+    num_predict: 4096
     schema: proof_attempt
     output_schema: claim_extraction_v1
     prompt: src/reinmann/prompts/roles/mathematician.en.md
     surfaces: [A:CONTEXT_LEAK]
 
   R:CLAIM_EXTRACTOR:
-    slot: reinmann-qwen35-slm
+    slot: nemotron-3.5-super-vl
+    fallback_slot: [deepseek-v4.1-flash, mistral-large-4-1t-a52b, nemotron-550b, minimax-m3.1-flash, kimi-k3.1-pro, or-nemotron-120b-free, or-openrouter-free]
     temperature: 0.1
     top_p: 0.95
-    num_predict: 500
+    num_predict: 2048
     schema: proof_attempt
     output_schema: claim_extraction_v1
     prompt: src/reinmann/prompts/roles/mathematician.en.md
@@ -107,38 +127,49 @@ roles:
 
   # --- Kesif ve formulasyon ---------------------------------------------
   R:HYPOTHESIS_GENERATOR:
-    slot: math-v3
-    temperature: 0.6          # cesitlilik: farkli hipotez uretmek icin
-    num_predict: 700
+    slot: kimi-k3.1-pro
+    fallback_slot: [nemotron-3.5-super-vl, deepseek-v4.1-flash, nemotron-550b, mistral-large-4-1t-a52b, glm-5.3-flash, or-ernie-5.5-flash-free, or-nemotron-550b-free, or-nemotron-120b-free, or-nemotron-lightning-free, or-openrouter-free]
+    temperature: 0.6
+    top_p: 0.95
+    num_predict: 16384
     schema: hypothesis
     prompt: src/reinmann/prompts/roles/hypothesis_generator.en.md
     surfaces: [A:INDEPENDENT_REDUCTION]
 
   R:RESEARCHER:
-    slot: math-v3
-    temperature: 0.5
-    num_predict: 800
+    slot: kimi-k3.1-pro
+    fallback_slot: [nemotron-3.5-super-vl, deepseek-v4.1-flash, nemotron-550b, mistral-large-4-1t-a52b, glm-5.3-flash, or-ernie-5.5-flash-free, or-nemotron-550b-free, or-nemotron-120b-free, or-nemotron-lightning-free, or-openrouter-free]
+    temperature: 0.6
+    top_p: 0.95
+    num_predict: 16384
     schema: research_report
     prompt: src/reinmann/prompts/roles/researcher.en.md
     surfaces: [A:INDEPENDENT_REBUILD]
 
   R:LIBRARY_CURATOR:
-    slot: math-v3
-    temperature: 0.3
-    num_predict: 700
+    slot: kimi-k3.1-pro
+    fallback_slot: [nemotron-3.5-super-vl, deepseek-v4.1-flash, nemotron-550b, mistral-large-4-1t-a52b, glm-5.3-flash]
+    temperature: 0.6
+    top_p: 0.95
+    num_predict: 8192
     schema: failure_pattern
     output_schema: math_probe_v1
     prompt: src/reinmann/prompts/roles/library_curator.en.md
     surfaces: [A:ASSUMPTION_DEPENDENCY]
 
   R:REPORTER:
-    slot: math-v3
+    slot: nemotron-3.5-super-vl
+    fallback_slot: [deepseek-v4.1-flash, mistral-large-4-1t-a52b, nemotron-550b, minimax-m3.1-flash, kimi-k3.1-pro, or-nemotron-120b-free, or-openrouter-free]
     temperature: 0.2
-    num_predict: 900
+    top_p: 0.95
+    num_predict: 4096
     schema: research_report
     prompt: src/reinmann/prompts/roles/reporter.en.md
     surfaces: []
 
 # DIKKAT: R:EXPERIMENTALIST burada YOK. Deneyselci model kullanmaz
-# (sympy/mpmath/Arb — CPU). Buna ragmen token butcesi spec'te tanimlidir,
-# cunku ileride ozetleme icin kullanilabilir.
+# (sympy/mpmath/Arb — CPU).
+#
+# NOT: REINMANN_DEFAULT_SLOT env degiskeni tum slot atamalarini Ezer
+# (registry.py role()); manuel slot secimi icin kullanilir.
+#   Ornek: $env:REINMANN_DEFAULT_SLOT = "glm-5.3"

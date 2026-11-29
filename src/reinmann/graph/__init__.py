@@ -3,6 +3,7 @@ src/reinmann/graph/__init__.py — Research Graph Modülü
 """
 from .firewall import VerificationFirewall
 from .model import (
+    AlgebrizingBarrierError,
     CircularReasoningError,
     ConceptRecord,
     ConditionalEdge,
@@ -10,9 +11,15 @@ from .model import (
     FirewallViolationError,
     GraphEdge,
     GraphNode,
+    HeuristicSATTimeAsComplexityProofError,
+    ImplicitPvsNPAssumptionError,
     ImplicitRHAssumptionError,
+    MonotoneToGeneralCircuitOverreachError,
+    NaturalProofsBarrierError,
     NodeKind,
     NodeStatus,
+    PolynomialHierarchyCollapseOverreachError,
+    RelativizingArgumentError,
     SandboxPromotionError,
     SpeculationStatus,
 )
@@ -37,4 +44,11 @@ __all__ = [
     "SandboxPromotionError",
     "FirewallViolationError",
     "ImplicitRHAssumptionError",
+    "ImplicitPvsNPAssumptionError",
+    "RelativizingArgumentError",
+    "NaturalProofsBarrierError",
+    "AlgebrizingBarrierError",
+    "MonotoneToGeneralCircuitOverreachError",
+    "HeuristicSATTimeAsComplexityProofError",
+    "PolynomialHierarchyCollapseOverreachError",
 ]

@@ -1,0 +1,12 @@
+{
+  "id": "muhafz/reinmann-t4-x2-system",
+  "title": "Reinmann T4 x2 system",
+  "code_file": "gpu_server.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "accelerator": "GPU T4 x2",
+  "keywords": []
+}

@@ -1,0 +1,52 @@
+# configs/grpo_reinmann_agent.yaml — Phase 3: GRPO with Deterministic Verifier Rewards
+model: checkpoints/phase2_self_critique
+base_model_family: qwen_hybrid_deltanet
+
+data:
+  aime_synthetic: data/aime_style_synthetic_15k.jsonl
+  putnam_synthetic: data/putnam_style_synthetic_10k.jsonl
+  competition_math: data/competition_math_5k.jsonl
+  contamination_filter:
+    strictly_forbidden:
+      - "AIME_2026"
+      - "FRONTIERMATH_TIER_4_EVAL"
+      - "MATH_TEST_SPLIT"
+      - "PROOFBENCH_TEST"
+
+training:
+  method: grpo
+  samples_per_prompt: 64
+  rollout_batch_size: 128
+  learning_rate: 1.0e-5
+  episodes: 1000
+  precision: bf16
+  gradient_checkpointing: true
+  kl_coef: 0.05
+  clip_range: 0.2
+
+reward_function:
+  source: deterministic_verifier # ASLA LLM-as-judge değil
+  components:
+    correct_answer: 3.0
+    multiple_paths_explored: 1.0 # 5+ yol kesfedildi
+    self_critique_performed: 0.5 # Self-critique yapildi
+    valid_proof_steps: 0.5
+    nc_violation: -2.0
+    implicit_assumption: -2.0
+    sorry_detected: -2.0
+    circular_dependency: -1.0
+
+search:
+  mode: monte_carlo_tree_search
+  max_depth: 12
+  branching_factor: 4
+  ucb_constant: 1.41
+
+verification_environment:
+  cas_oracle: sympy
+  flint_arb: interval_arithmetic
+  lean4_gate: formal_verification
+  verification_firewall: nc_1_to_16
+
+output: checkpoints/phase3_grpo_final
+final_model_name: "REINMANN-MATHΩ-27B-v1"

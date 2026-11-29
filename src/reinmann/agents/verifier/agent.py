@@ -32,10 +32,8 @@ class Verifier(Agent):
     PROMPT_NAME = "verifier"
     SCHEMA_NAME = "verifier_package"
     OUTPUT_EVENTS = (
-        "E:VerifierAuditCompleted",
-        "E:RollbackRecommended",
-        "E:PartialResultPackaged",
-        "E:FullSolutionCandidatePackaged",
+        "E:VerdictIssued",
+        "E:PartialResultPublished",
         "E:ExperimentRequested",
     )
     ALLOWED_INPUTS = (
@@ -72,6 +70,8 @@ class Verifier(Agent):
         target_id: str,
         proof_chain: list[str] | None = None,
         attacks_summary: list[str] | None = None,
+        claim: str = "",
+        assumptions: list[str] | None = None,
     ) -> str:
         """Olgunlasmis ispat zincirini bastan sona denetleme gorevi (INGILIZCE, INV-32)."""
         lines = [
@@ -80,6 +80,12 @@ class Verifier(Agent):
             "",
             f"TARGET ID: {target_id}",
         ]
+        if claim:
+            lines.append(f"CLAIM UNDER AUDIT: {claim}")
+        if assumptions:
+            lines.append("\nDECLARED ASSUMPTIONS:")
+            for a in assumptions:
+                lines.append(f"  - {a}")
         if proof_chain:
             lines.append("\nPROOF CHAIN:")
             for idx, step in enumerate(proof_chain, 1):
@@ -101,19 +107,52 @@ class Verifier(Agent):
         """verifier_package JSON ciktisini anayasal olay zarflarina cevirir."""
         base = node_id or str(data.get("target_id") or "N-0001")
         corr = correlation_id or base
-        verdict = str(data.get("verdict", "UNRESOLVED"))
+        verdict = str(data.get("verdict", "UNRESOLVED")).strip().upper()
+        surviving = list(data.get("surviving_claims") or [])
+        refuted = list(data.get("refuted_claims") or [])
+        verdict_original = verdict
+        verdict_adjustment = ""
+
+        # Deterministik kapi: model FULL_SOLUTION_CANDIDATE dese bile,
+        # hedef iddia refuted_claims icindeyse verdict REFUTED olmalidir.
+        # Kernel kaniti olmayan "surviving" iddialar tam cozum sayilamaz.
+        if verdict == "FULL_SOLUTION_CANDIDATE":
+            target_refuted = any(
+                isinstance(c, dict) and str(c.get("id", "")) == base
+                for c in refuted
+            )
+            lacks_kernel = any(
+                not isinstance(c, dict)
+                or str(c.get("status", "")) != "kernel_checked"
+                for c in surviving
+            )
+            if target_refuted:
+                verdict = "REFUTED"
+                verdict_adjustment = "target claim appears in refuted_claims"
+            elif not surviving:
+                verdict = "UNRESOLVED"
+                verdict_adjustment = "no surviving claims"
+            elif lacks_kernel:
+                verdict = "PARTIAL_RESULT"
+                verdict_adjustment = "surviving claim lacks kernel evidence"
+
         events: list[CoreEvent] = []
         v = start_version
 
+        # Sozlesme karsiligi: E:VerifierAuditCompleted -> E:VerdictIssued.
+        # Paketleme olaylari ayri tur degil, ayni verdict'in tasiyicisidir;
+        # bu yuzden yalnizca PARTIAL_RESULT icin E:PartialResultPublished yazilir.
         ev_audit = self._make_event(
-            "E:VerifierAuditCompleted",
+            "E:VerdictIssued",
             base,
             payload={
                 "target_id": base,
                 "verdict": verdict,
+                "verdict_original": verdict_original,
+                "verdict_adjustment": verdict_adjustment,
                 "coverage_ledger": dict(data.get("coverage_ledger") or {}),
-                "surviving_claims": list(data.get("surviving_claims") or []),
-                "refuted_claims": list(data.get("refuted_claims") or []),
+                "surviving_claims": surviving,
+                "refuted_claims": refuted,
                 "critical_assumptions": [str(x) for x in (data.get("critical_assumptions") or [])],
             },
             version=v,
@@ -123,34 +162,13 @@ class Verifier(Agent):
         events.append(ev_audit)
         v += 1
 
-        if verdict == "FULL_SOLUTION_CANDIDATE":
+        if verdict == "PARTIAL_RESULT":
             events.append(
                 self._make_event(
-                    "E:FullSolutionCandidatePackaged",
+                    "E:PartialResultPublished",
                     base,
-                    payload={"target_id": base, "surviving_claims": list(data.get("surviving_claims") or [])},
-                    version=v,
-                    causation_id=ev_audit.event_id,
-                    correlation_id=corr,
-                )
-            )
-        elif verdict == "PARTIAL_RESULT":
-            events.append(
-                self._make_event(
-                    "E:PartialResultPackaged",
-                    base,
-                    payload={"target_id": base, "new_lemmas": [str(x) for x in (data.get("new_lemmas") or [])]},
-                    version=v,
-                    causation_id=ev_audit.event_id,
-                    correlation_id=corr,
-                )
-            )
-        elif verdict == "REFUTED":
-            events.append(
-                self._make_event(
-                    "E:RollbackRecommended",
-                    base,
-                    payload={"target_id": base, "refuted_claims": list(data.get("refuted_claims") or [])},
+                    payload={"target_id": base,
+                             "new_lemmas": [str(x) for x in (data.get("new_lemmas") or [])]},
                     version=v,
                     causation_id=ev_audit.event_id,
                     correlation_id=corr,

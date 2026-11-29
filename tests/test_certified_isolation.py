@@ -13,10 +13,13 @@ project (narrow-scope Phase 1); they run once in setUpClass and are shared.
 from __future__ import annotations
 
 import unittest
+import pytest
 
 from flint import fmpq
 
 from reinmann.verify.certified_isolation import CertifiedIsolator, IsolationError
+
+pytestmark = pytest.mark.slow
 
 SIGMA_LO = fmpq(2, 5)   # 0.4
 SIGMA_HI = fmpq(3, 5)   # 0.6

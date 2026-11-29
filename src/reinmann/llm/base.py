@@ -38,6 +38,21 @@ class Request:
     # demalidir; o durumda temperature 0'a cekilir.
     reproducible: bool = False
 
+    # DUSUNME KANALI (dusunen modeller icin). None = saglayicinin/modelin
+    # varsayilani. True = ic dusunme ACIK (`reasoning_content` ayri akista),
+    # False = dusunme KAPALI (tum uretim `content` alaninda).
+    #
+    # NEDEN AYRI ALAN (HARD_DBN 20261015): derin-dusunen bir model ic dusunme
+    # kanalini kapatmadigi sure butceyi TAMAMEN `reasoning_content`'e yiyip
+    # `content`yi bos birakabiliyor (olculdu: 32000 tok'a kadar, glm-5.3 ve
+    # nemotron-3.5-super-vl). Bazi roller iki sekli de ister: ic dusunme IZ
+    # icin, yazili turetme IZ'in "serbest matematik" bolumu icin. Ayni model,
+    # ayni istem, iki cagri:
+    #   * enable_thinking=True  -> iz bolum 1A (reasoning_content)
+    #   * enable_thinking=False -> iz bolum 1B (content)
+    enable_thinking: bool | None = None
+    cancel_event: Any = None
+
     def with_feedback(self, note: str, attempts: int) -> "Request":
         """Yeniden denemede hatayi modele geri bildir.
 
@@ -64,13 +79,15 @@ class Request:
         return Request(
             prompt=head + self.prompt,
             system=self.system,
-            num_predict=min(int(self.num_predict * 1.5), 3000),
+            num_predict=min(int(self.num_predict * 1.5), 32768),
             temperature=self.temperature,
             top_p=self.top_p,
             seed=self.seed,
             num_ctx=self.num_ctx,
             schema=self.schema,
             reproducible=self.reproducible,
+            enable_thinking=self.enable_thinking,
+            cancel_event=self.cancel_event,
         )
 
 
@@ -83,6 +100,9 @@ class Usage:
     eval_s: float = 0.0
     tok_s: float = 0.0
     cold_start_s: float = 0.0
+    # Gercekte yanit veren model kimligi (provider'in dondurdugu `model`).
+    # Bos ise provider bu alani raporlamadi; provenance icin zorunlu degil.
+    served_model: str = ""
 
 
 @runtime_checkable

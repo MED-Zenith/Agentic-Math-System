@@ -1,0 +1,30 @@
+{
+  "version": "1.0.0",
+  "principle": "Saldiri bir dil tercihi degil, bir KAPSAM kaydidir. S:ATTACKED_CLEAN ancak kayitli kapsam dolduysa yazilabilir. Bu, 'dokunulmadi' ile 'saldirildi ve kaldi' arasindaki farki teknik hale getirir.",
+  "surface_kinds": ["MACHINE", "DETERMINISTIC", "SEMANTIC_LANGUAGE"],
+  "classes": [
+    { "id": "A:SCOPE_MISMATCH",       "surface": "MACHINE",            "desc": "Adimda kullanilan sembol baglamda cozumlenmiyor / tanim disi.", "catches": "LLM'in en sik hata sinifi. Derleyici yakalar." },
+    { "id": "A:TYPE_MISMATCH",        "surface": "MACHINE",            "desc": "Tip/uyum uyusmazligi, olcu birimi, farkli halka/karisim.", "catches": "Analitik sayilar teorisi hatalarinin buyuk kismi." },
+    { "id": "A:HYPOTHESIS_UNMET",     "surface": "MACHINE",            "desc": "Kullanilan teoremin kabul kosullari saglanmiyor (klasik hata).", "catches": "Kaynak kullanimi hatalari; en sik ispat hatasi." },
+    { "id": "A:QUANTIFIER_MISMATCH",  "surface": "DETERMINISTIC",      "desc": "Niceleyici donusum hatasi: her/bir/bazilar karisimi, degisken baglama disi kalmasi.", "catches": "Mantiksel gecersizlikler." },
+    { "id": "A:CONTEXT_LEAK",         "surface": "SEMANTIC_LANGUAGE",  "desc": "Gizli varsayim: metinde varsayilan ama hicbir yerde yazilmamis kosul.", "catches": "Ozrtlu varsayim." },
+    { "id": "A:UNJUSTIFIED_STEP",     "surface": "SEMANTIC_LANGUAGE",  "desc": "Gerekcesiz A |- B gecisi; 'acikca gorulur', 'kolayca' gibi ifadeler.", "catches": "Mantik atlamalari." },
+    { "id": "A:BOUNDARY_CASE",        "surface": "DETERMINISTIC",      "desc": "Sinir/dejenerik/ekstrem durumlar: 0, negatif, sonsuzluk, simetri, olcu sonu.", "catches": "Sinir hatalari." },
+    { "id": "A:COUNTEREXAMPLE_CERTIFIED","surface": "DETERMINISTIC",  "desc": "Aranan ve sertifikati alan karsi ornek.", "catches": "Yanlis iddia." },
+    { "id": "A:EXHAUSTIVE_SMALL_CASE","surface": "DETERMINISTIC",     "desc": "Sonlu/kucuk uzayda taranabilir tam kapsam.", "catches": "Kucuk ozet yanlisginin erken yakalanmasi." },
+    { "id": "A:DEFINITION_UNFOLD",    "surface": "MACHINE",            "desc": "Tanim acilimiyla adimin dogrudan turetilip turetilemedigi.", "catches": "Gizli denklik varsayimlari." },
+    { "id": "A:ASSUMPTION_DEPENDENCY","surface": "MACHINE",            "desc": "Varsayilan baska bir iddiaya bagli; o iddia S:KERNEL_CHECKED degilse zincir zayif.", "catches": "Gizli bagimlilik zinciri." },
+    { "id": "A:EQUIVALENCE_TEST",     "surface": "DETERMINISTIC",      "desc": "Iddia edilen esdegerligin iki yonunun da dogrulugu.", "catches": "Tek yonlu esdegerlik hatasi." },
+    { "id": "A:INDEPENDENT_REDUCTION","surface": "SEMANTIC_LANGUAGE",  "desc": "Sorunun bagimsiz bir indirgemesini denemek; hedefin ayni formalizma ile ifade edilip edilmedigi.", "catches": "Cevheri kucultme hatalari." },
+    { "id": "A:STRATEGY_ATTACK",      "surface": "SEMANTIC_LANGUAGE",  "desc": "Ispat stratejisinin tamaminin temel varsayimini sorgulamak.", "catches": "Yerel hatalar disinda stratejik yanlislar." },
+    { "id": "A:LIBRARY_CONFLICT",     "surface": "MACHINE",            "desc": "Cekirdek onayli kutuphane ile celiski.", "catches": "Sistemin kendi cevheriyle tutarsizlik." },
+    { "id": "A:INDEPENDENT_REBUILD",  "surface": "SEMANTIC_LANGUAGE",  "desc": "Karitici'nin izlemedigi yoldan, bastan bagimsiz yeniden insa.", "catches": "Ortak yanlilik." }
+  ],
+  "coverage_rules": [
+    "Her N:PROOF_STEP icin MACHINE yuzey siniflari (A:SCOPE_MISMATCH, A:TYPE_MISMATCH, A:HYPOTHESIS_UNMET, A:DEFINITION_UNFOLD, A:LIBRARY_CONFLICT) ZORUNLUDUR; bunlar otomatik ve bedavadır.",
+    "Bir iddia S:ATTACKED_CLEAN alabilmesi icin en az bir DETERMINISTIC sinifin basariyla uygulanmis olmasi gerekir.",
+    "Bir N:PROOF paketi S:KERNEL_CHECKED alabilmesi icin A:COUNTEREXAMPLE_CERTIFIED ve A:INDEPENDENT_REBUILD siniflarinin kayitli olmasi (biri basarisiz olabilir) gerekir.",
+    "Kapsam kaydi yoksa kapsam yuzdesi 0 sayilir; 'incelenmedi' 'incelendi' sayilmaz.",
+    "Kapsam kaydi R:VERIFIER tarafindan tekrar denetlenir; saldirganin kendi kapsam beyani gecerli kabul edilmez."
+  ]
+}

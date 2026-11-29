@@ -1,0 +1,15 @@
+{
+  "id": "muhafz/eye-sharp-v1-pro-trainer",
+  "title": "EYE-SharpV1 Pro Trainer",
+  "code_file": "train_eye_sharp_v1_pro.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "accelerator": "GPU T4 x2",
+  "dataset_sources": [
+    "muhafz/reinmann-master-math-reasoning"
+  ],
+  "keywords": []
+}

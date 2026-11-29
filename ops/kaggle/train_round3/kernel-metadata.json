@@ -1,0 +1,13 @@
+{
+  "id": "muhafz/reinmann-round3-multipath-trainer",
+  "title": "reinmann-round3-multipath-trainer",
+  "code_file": "train_reasoning_model.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": false,
+  "dataset_sources": [],
+  "kernel_sources": [],
+  "competition_sources": []
+}

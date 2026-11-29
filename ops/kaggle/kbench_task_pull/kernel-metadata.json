@@ -1,0 +1,19 @@
+{
+  "id": "muhafz/new-benchmark-task-6181e",
+  "id_no": 137081599,
+  "title": "New Benchmark Task 6181e",
+  "code_file": "new-benchmark-task-6181e.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "keywords": [
+    "personal benchmark"
+  ],
+  "dataset_sources": [],
+  "kernel_sources": [],
+  "competition_sources": [],
+  "model_sources": []
+}

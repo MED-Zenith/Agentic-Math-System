@@ -16,7 +16,8 @@
       ]
     },
     "target_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "status": {
       "type": "string",
@@ -61,13 +62,15 @@
             "type": "integer"
           },
           "problem": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "reason": {
             "type": "string"
           },
           "required_condition": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "counterexample": {
             "type": "string"

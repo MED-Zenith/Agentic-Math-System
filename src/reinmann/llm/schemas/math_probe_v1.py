@@ -47,13 +47,18 @@ class Claim(BaseModel):
             r"(?i)\brh\s+is\s+true\b",
             r"(?i)\bwe\s+prove\s+the\s+riemann\s+hypothesis\b",
             r"(?i)\bassume\s+riemann\s+hypothesis\b",
+            r"(?i)\bp\s*!=\s*np\s+is\s+proven\b",
+            r"(?i)\bp\s*=\s*np\s+is\s+proven\b",
+            r"(?i)\bwe\s+unconditionally\s+prove\s+p\s*!=\s*np\b",
+            r"(?i)\bassume\s+p\s*!=\s*np\b",
+            r"(?i)\bassume\s+p\s*=\s*np\b",
         ]
         is_conditional = self.type.startswith("KNOWN_CONDITIONAL") or "conditional" in self.type.lower()
         if not is_conditional:
             for pat in rh_unconditional_patterns:
                 if re.search(pat, self.statement):
                     raise ValueError(
-                        f"statement içinde koşulsuz RH iddiası bulunamaz: '{self.statement}' (tip: {self.type})"
+                        f"statement içinde koşulsuz RH veya P vs NP iddiası bulunamaz: '{self.statement}' (tip: {self.type})"
                     )
         return self
 

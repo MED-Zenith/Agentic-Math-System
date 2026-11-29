@@ -18,11 +18,14 @@ from __future__ import annotations
 
 import json
 import unittest
+import pytest
 
 from flint import fmpq
 
 from reinmann.agents.experimentalist.agent import Experimentalist
 from reinmann.agents.mathematician.agent import Mathematician
+
+pytestmark = pytest.mark.slow
 from reinmann.bus.events import EventType
 from reinmann.verify.certified_isolation import (
     BudgetExhausted,

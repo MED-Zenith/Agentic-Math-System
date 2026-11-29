@@ -1,0 +1,43 @@
+# configs/sft_agent_native.yaml — Phase 0: Agent Native Training
+model: Qwen/Qwen3.8-27B
+base_model_family: qwen_hybrid_deltanet
+architecture_parameters: "27B"
+
+data:
+  agent_system_prompts: data/agent_native_5k.jsonl
+
+training:
+  method: lora
+  lora:
+    r: 64
+    alpha: 128
+    dropout: 0.05
+    target_modules: all_linear
+  learning_rate: 1e-4
+  epochs: 2
+  batch_size: 32
+  gradient_accumulation_steps: 2
+  sequence_length: 16384
+  precision: bf16
+  gradient_checkpointing: true
+  warmup_ratio: 0.05
+  lr_scheduler_type: cosine
+
+format: reinmann_agent_v1
+
+special_tokens:
+  - <scratchpad>
+  - </scratchpad>
+  - <claim>
+  - </claim>
+  - <tool_request>
+  - </tool_request>
+  - <self_check>
+  - </self_check>
+  - <nc_violation>
+  - </nc_violation>
+  - <verified>
+  - <rejected>
+
+output: checkpoints/phase0_agent_native
+checkpoint_interval_minutes: 30

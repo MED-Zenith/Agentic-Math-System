@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from ...core.response import extract
+from ...core.response import extract, merge_reasoning
 from ..base import Request, Usage
 
 DEFAULT_URL = os.environ.get("REINMANN_OLLAMA_URL", "http://localhost:11434")
@@ -213,6 +213,12 @@ class OllamaModel:
 
         raw = data.get("response", "") or ""
         done_reason = data.get("done_reason")
+
+        # think=true iken Ollama ic dusunmeyi AYRI `thinking` alaninda
+        # dondurur. Yalnizca `response` okunursa dusunme COPE gider; ayni
+        # merge kurali (merge_reasoning) burada da gecerlidir. think=false
+        # varsayilaninda alan yoktur -> birlestirme no-op'tur.
+        raw = merge_reasoning(raw, data.get("thinking", "") or "")
 
         # OLCUM: eval_count/eval_duration KESIN sayimdir.
         count = int(data.get("eval_count", 0) or 0)

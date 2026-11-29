@@ -373,6 +373,21 @@
       "accelerate_key": ") — tokenizer çağrısı kapandı",
       "tpu_native": "Tokenizasyon bloğu tamamlandı: birebir eşleşme (truncation) + benimsenen sabit pad. Sabit pad düzeltmesi notebook generator'ına uygulanacak (sonraki adım)",
       "status": "tokenize-block-complete"
+    },
+    {
+      "accelerate_key": "tokens[\"labels\"] = [ — labels ataması başlangıcı (tokenize_fn içi)",
+      "tpu_native": "Eşdeğeri mevcut: C7 collate() labels = input_ids klonu + pad'lerde -100 masking. Rehberin labels satırı (muhtemelen prompt kısmını -100 yapma veya kopyalama deseni) gelince karşılaştırılır",
+      "status": "waiting-for-block-content"
+    },
+    {
+      "accelerate_key": "[(t if t != pad_token_id else -100) for t in seq] — labels pad masking",
+      "tpu_native": "BİREBİR AYNI davranış — C7 collate(): lab.append(ids + [-100]*(mx-n)) pad konumlarını -100 yapar (loss'a girmez). Rehber list-comprehension, bizim döngü — aynı sonucu verir. Tek nüans: rehber eos==pad olduğu için CÜMLE SONU eos token'ı da -100 olur (loss kaybı minimal); bizim desende eos loss'a girer. Fark önemsiz",
+      "status": "equivalent-already-present"
+    },
+    {
+      "accelerate_key": "for seq in tokens[input_ids] — labels masking döngüsü devamı",
+      "tpu_native": "Eşdeğeri mevcut — C7 collate() aynı masking'i döngüyle yapıyor (pad -> -100; önceki kayıtta analiz edildi)",
+      "status": "equivalent-already-present"
     }
   ],
   "accelerate_key": null

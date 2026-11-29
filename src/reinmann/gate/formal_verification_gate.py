@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -28,6 +29,177 @@ ALLOWED_LEAN_AXIOMS: set[str] = {
     "funext",
 }
 
+KERNEL_ALLOWED_AXIOMS: frozenset[str] = frozenset({
+    "propext",
+    "Classical.choice",
+    "Quot.sound",
+})
+
+_FORBIDDEN_LEAN_PATTERNS: tuple[tuple[str, str], ...] = (
+    (r"\bnative_decide\b", "native_decide"),
+    (r"\bunsafe\b", "unsafe"),
+    (r"\bimplemented_by\b", "implemented_by"),
+    (r"Lean\.ofReduceBool", "Lean.ofReduceBool"),
+    (r"Lean\.trustCompiler", "Lean.trustCompiler"),
+    (r"\brun_cmd\b", "run_cmd"),
+    (r"\belab\b", "elab"),
+    (r"\bmacro\b", "macro"),
+)
+
+
+def strip_lean_comments_preserving_lines(code: str) -> str:
+    """Strips Lean /- ... -/ block comments (preserving newlines) and -- line comments."""
+    if not code:
+        return ""
+    no_block = re.sub(
+        r"/-.*?-/",
+        lambda m: "".join("\n" if ch == "\n" else " " for ch in m.group(0)),
+        code,
+        flags=re.DOTALL,
+    )
+    return "\n".join(re.sub(r"--.*$", "", ln) for ln in no_block.splitlines())
+
+
+def contains_lean_sorry_or_admit(code: str) -> bool:
+    """Returns True if comment-stripped Lean code contains sorry, sorryAx, or admit."""
+    clean = strip_lean_comments_preserving_lines(code or "")
+    return bool(re.search(r"\b(?:sorry|sorryAx|admit)\b", clean))
+
+
+def extract_lean_compiler_errors(raw_output: str, max_chars: int = 2500) -> str:
+    """Extracts actual Lean error/warning diagnostic lines, stripping verbose LEAN_PATH traces."""
+    txt = (raw_output or "").strip()
+    if not txt:
+        return ""
+    lines = txt.splitlines()
+    kept: list[str] = []
+    in_diag = False
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("trace:"):
+            in_diag = False
+            continue
+        if s.startswith(("✖ [", "✔ [", "⚠ [")):
+            if "Building " in s or "Built " in s:
+                kept.append(s)
+            in_diag = False
+            continue
+        if re.search(r":\d+:\d+:\s*(?:error|warning|info):|\b(?:error|warning)\s*:", ln, re.IGNORECASE):
+            in_diag = True
+            kept.append(ln)
+        elif in_diag:
+            kept.append(ln)
+    filtered = "\n".join(kept).strip()
+    if not filtered:
+        non_trace = [ln for ln in lines if not ln.strip().startswith("trace:")]
+        filtered = "\n".join(non_trace).strip() or txt
+    if len(filtered) > max_chars:
+        return filtered[:max_chars] + "\n...[truncated]"
+    return filtered
+
+
+def extract_lean_theorem_names(lean_code: str) -> list[str]:
+    """Extracts fully-qualified theorem/lemma names respecting namespace/section blocks."""
+    clean = strip_lean_comments_preserving_lines(lean_code or "")
+    ns_stack: list[tuple[str, list[str]]] = []
+    out: list[str] = []
+
+    for raw_ln in clean.splitlines():
+        ln = raw_ln.strip()
+        if not ln:
+            continue
+        m_ns = re.match(r"^namespace\s+([A-Za-z_][A-Za-z0-9_.']*)\b", ln)
+        if m_ns:
+            parts = [p for p in m_ns.group(1).split(".") if p]
+            ns_stack.append(("namespace", parts))
+            continue
+        if re.match(r"^section(?:\s+[A-Za-z_][A-Za-z0-9_.']*)?\b", ln):
+            ns_stack.append(("section", []))
+            continue
+        m_end = re.match(r"^end(?:\s+([A-Za-z_][A-Za-z0-9_.']*))?\b", ln)
+        if m_end and ns_stack:
+            end_target = m_end.group(1) or ""
+            if end_target:
+                end_parts = [p for p in end_target.split(".") if p]
+                kind, parts = ns_stack[-1]
+                if kind == "namespace" and parts == end_parts:
+                    ns_stack.pop()
+                elif kind == "namespace" and len(parts) > len(end_parts) and parts[-len(end_parts):] == end_parts:
+                    ns_stack[-1] = ("namespace", parts[:-len(end_parts)])
+                elif kind == "section":
+                    ns_stack.pop()
+            else:
+                ns_stack.pop()
+            continue
+
+        m_thm = re.match(
+            r"^(?:(?:private|protected|noncomputable|local|scoped|attribute\s*\[[^\]]*\])\s+)*"
+            r"(?:theorem|lemma)\s+([A-Za-z_][A-Za-z0-9_'.]*)\b",
+            ln,
+        )
+        if m_thm:
+            name = m_thm.group(1).strip()
+            prefix_parts: list[str] = []
+            for kind, parts in ns_stack:
+                if kind == "namespace":
+                    prefix_parts.extend(parts)
+            full_name = ".".join(prefix_parts + [name]) if prefix_parts else name
+            if full_name not in out:
+                out.append(full_name)
+    return out
+
+
+def build_axiom_audit_commands(lean_code: str) -> tuple[list[str], str]:
+    """Builds `#print axioms _root_.<thm>` commands for every declared theorem/lemma."""
+    thms = extract_lean_theorem_names(lean_code)
+    cmds = "\n".join(f"#print axioms _root_.{t}" for t in thms)
+    return thms, cmds
+
+
+def verify_kernel_axiom_output(
+    lean_output: str,
+    expected_theorems: list[str],
+    allowed_axioms: frozenset[str] = KERNEL_ALLOWED_AXIOMS,
+) -> tuple[bool, list[str], str]:
+    """Verifies Lean kernel `#print axioms` output against strict core axiom whitelist."""
+    txt = lean_output or ""
+    reported: dict[str, set[str]] = {}
+    for m in re.finditer(r"'([^']+)'\s+does not depend on any axioms", txt):
+        reported[m.group(1).strip()] = set()
+    for m in re.finditer(r"'([^']+)'\s+depends on axioms:\s*\[([^\]]*)\]", txt, flags=re.DOTALL):
+        name = m.group(1).strip()
+        axs = {
+            tok.strip().strip("'\"")
+            for tok in re.split(r"[,\s]+", m.group(2).strip())
+            if tok.strip()
+        }
+        reported[name] = axs
+
+    if not expected_theorems:
+        return False, [], "REJECT_NO_THEOREM_DECL: No theorem or lemma declaration found for kernel axiom audit."
+
+    missing: list[str] = []
+    unauthorized: set[str] = set()
+    for exp in expected_theorems:
+        matched_keys = [
+            rk for rk in reported
+            if rk == exp or rk.endswith("." + exp)
+        ]
+        if not matched_keys:
+            missing.append(exp)
+            continue
+        for mk in matched_keys:
+            for ax in reported[mk]:
+                if ax not in allowed_axioms:
+                    unauthorized.add(ax)
+
+    if unauthorized:
+        unauth_list = sorted(unauthorized)
+        return False, unauth_list, f"REJECT_UNAUTHORIZED_AXIOMS: {unauth_list}"
+    if missing:
+        return False, [], f"REJECT_MISSING_KERNEL_AXIOM_AUDIT: {missing}"
+    return True, [], "KERNEL_AXIOMS_OK"
+
 
 def verify_lean_formalization(
     formal_code: str,
@@ -43,16 +215,23 @@ def verify_lean_formalization(
     if not formal_code or not formal_code.strip():
         return False, "Boş veya eksik Lean 4 kodu."
 
-    # 1. sorry / sorryAx denetimi
-    if "sorry" in formal_code or "sorryAx" in formal_code:
-        return False, "İspatta tamamlanmamış adımlar ('sorry' / 'sorryAx') tespit edildi."
+    clean = strip_lean_comments_preserving_lines(formal_code)
 
-    # 2. Aksiyom denetimi — GLM audit: satır sonuyla biten 'axiom' bildirimlerini
-    # yakalayan geliştirilmiş desen ('; axiom evil' artık kaçamaz)
-    import re
+    # 1. sorry / sorryAx / admit denetimi
+    if re.search(r"\b(?:sorry|sorryAx|admit)\b", clean):
+        return False, "İspatta tamamlanmamış adımlar ('sorry' / 'admit' / 'sorryAx') tespit edildi."
+
+    # 2. Yasaklı kernel-dışı veya meta yapılar
+    for pat, label in _FORBIDDEN_LEAN_PATTERNS:
+        if re.search(pat, clean):
+            return False, f"İzinsiz/kernel-dışı Lean 4 yapısı tespit edildi: {label}"
+
+    # 3. Aksiyom denetimi (private/protected/local/scoped/noncomputable dahil)
     allowed = allowed_axioms or ALLOWED_LEAN_AXIOMS
     custom_axiom_matches = re.findall(
-        r"(?:^|[;\n])\s*axiom\s+([A-Za-z0-9_.]+)", formal_code)
+        r"(?:^|[;\n])\s*(?:(?:private|protected|local|scoped|noncomputable|attribute\s*\[[^\]]*\])\s+)*axiom\s+([A-Za-z0-9_.']+)",
+        clean,
+    )
     all_axioms = set(custom_axiom_matches)
     if used_axioms:
         all_axioms.update(used_axioms)

@@ -39,7 +39,7 @@ COMPLETE WORKED EXAMPLE — imitate this exactly:
   "target_id": "CLAIM-88",
   "verdict": "PARTIAL_RESULT",
   "surviving_claims": [
-    {"id": "L-921", "statement": "For n >= 3, the polynomial n^2-4 is divisible by 5 only if n ≡ 0,2,3 mod 5.", "status": "kernel_checked"},
+    {"id": "L-921", "statement": "For n >= 3, the polynomial n^2-4 is divisible by 5 only if n ≡ 0,2,3 mod 5.", "status": "attacked_no_defect"},
     {"id": "L-933", "statement": "The Gauss sum bound applies to the phase n^2/5.", "status": "attacked_no_defect"}
   ],
   "refuted_claims": [
@@ -56,9 +56,24 @@ CRITICAL RULES
 
 - PRIMARY DIRECTION: try to REFUTE. Only after failing to refute do you report
   survival. Start from "this is wrong" and look for the reason.
-- "FULL_SOLUTION_CANDIDATE" means every surviving claim has status
-  "kernel_checked". If even one claim is "unproven", the verdict cannot be
-  FULL_SOLUTION_CANDIDATE.
+- VERDICT SEMANTICS (apply literally):
+  * REFUTED — the audited claim itself is false: a valid counterexample or a
+    proof of its negation is present. Put the audited claim in
+    `refuted_claims` with the counterexample/evidence. Do NOT put the negation
+    proof in `surviving_claims` as if it proved the original claim.
+  * FULL_SOLUTION_CANDIDATE — the audited claim itself is proven, and every
+    surviving claim has actual kernel-check evidence. A claim that merely
+    survived attacks is NOT kernel-checked.
+  * PARTIAL_RESULT — the audited claim is neither proven nor refuted, but at
+    least one lemma or sub-result survives.
+  * UNRESOLVED — no claim or lemma survives.
+- `kernel_checked` may be used ONLY when the research history explicitly
+  contains a Lean kernel result for that exact claim. If no kernel result is
+  present, use `attacked_no_defect` for a claim that survived attacks and
+  `unproven` otherwise. Never upgrade natural-language survival to
+  `kernel_checked`.
+- "FULL_SOLUTION_CANDIDATE" cannot be used if any surviving claim is
+  "unproven" or "attacked_no_defect".
 - "coverage_ledger" is MANDATORY. If you did not examine a node, do not count it.
   An incomplete ledger means the audit is incomplete, and you must say so.
 - NEVER claim a result is proven because you could not refute it. Report

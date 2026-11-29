@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/2FAtT8eBFc9kE/TJXnebsY5g0wY</id>
+  <title>arXiv Query: search_query=&amp;id_list=2608.13637,2610.12234,2610.18491&amp;start=0&amp;max_results=10</title>
+  <updated>2026-10-24T15:40:44Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=10&amp;id_list=2608.13637,2610.12234,2610.18491" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>3</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2610.18491v2</id>
+    <title>Some applications of the quasi-Riemann hypothesis to class groups and small generators of number fields</title>
+    <updated>2026-10-14T15:12:14Z</updated>
+    <link href="https://arxiv.org/abs/2610.18491v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.18491v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We prove an effective version of the Chebotarev density theorem, conditional on the quasi-Riemann hypothesis for the Dedekind zeta function. Drawing on recent breakthroughs of OpenAI and Cureton--Thorner, we make unconditional the Ellenberg--Venkatesh bounds on $\ell$-torsion in class groups of number fields and extend an averaged result of Lemke Oliver--Smith to arbitrary families of degree-$d$-fields. Further applications are given to the least prime splitting and to small generators in number fields.</summary>
+    <category term="math.NT" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-13T14:46:52Z</published>
+    <arxiv:comment>11 pages; comments welcome; added references and fixed minor typos</arxiv:comment>
+    <arxiv:primary_category term="math.NT"/>
+    <author>
+      <name>Christopher Frei</name>
+    </author>
+    <author>
+      <name>Efthymios Sofos</name>
+    </author>
+    <author>
+      <name>Martin Widmer</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.13637v2</id>
+    <title>More than two thirds of the zeta zeros are simple and on the critical line</title>
+    <updated>2026-08-19T18:17:52Z</updated>
+    <link href="https://arxiv.org/abs/2608.13637v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.13637v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We prove unconditionally that at least two thirds of the nontrivial zeros of the Riemann zeta function, counted with multiplicity, are simple and lie on the critical line, and that at least five sixths are distinct; the previous unconditional records are $\frac{5}{12}$ and $0.6603$. With the Montgomery--Taylor window the constants become $0.6725$ and $0.8362$. The argument makes Montgomery's 1973 deduction unconditional: the Riemann hypothesis, classically needed to read the zero side as a positive sum over real ordinates, is replaced by a rank-trace inequality applied to a finite compression of Weil's Hermitian form, with Sylvester's law of inertia handling off-line pairs. The analytic inputs are those of Aryan and of Baluyot, Goldston, Suriajaya and Turnage-Butterbaugh. The results extend to primitive Dirichlet $L$-functions and are formally verified in Lean 4.</summary>
+    <category term="math.NT" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-13T17:44:42Z</published>
+    <arxiv:comment>21 pages. Proof discovered autonomously by Claude (Anthropic); verified and communicated by the listed authors. See §1 for provenance. Lean formalization available</arxiv:comment>
+    <arxiv:primary_category term="math.NT"/>
+    <author>
+      <name>Levent Alpöge</name>
+    </author>
+    <author>
+      <name>Ralph Furman</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.12234v2</id>
+    <title>Improved zero-free half-planes for the quasi-Riemann hypothesis</title>
+    <updated>2026-10-12T20:09:44Z</updated>
+    <link href="https://arxiv.org/abs/2610.12234v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.12234v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Recently, a uniform $\frac{7}{8}$ zero-free half-plane for finite-order Hecke $L$-functions over $\mathbb Q(\sqrt{-3})$ and its transfer to Dirichlet $L$-functions was given by OpenAI in [Ope26a]. In its proof, there are several parameters $b=\frac{1}{8}, \ell=\frac{1}{6}$, and $κ$. In this paper, via varying $b$, $\ell$, and $κ$, following the same strategy, we slightly improve the bound $\frac{7}{8}=0.875$ to \[
+  B_{\mathrm{new}}=\frac{18ξ_{\mathrm{new}}+7}{18ξ_{\mathrm{new}}+9}
+  =0.874957019420098946\ldots, \] where $ξ_{\mathrm{new}}$ is the unique root in $(0.38858,0.38859)$ of $1188ξ^3-2160ξ^2+171ξ+190=0$. Explicitly, with $\arccos\in[0,π]$, \[
+  ξ_{\mathrm{new}}=\frac{20}{33}+\frac{\sqrt{1391}}{33}
+  \cos\!\left(\frac13\arccos\frac{28470}{1391^{3/2}}
+  -\frac{2π}{3}\right). \] The limiting parameters are \[ \begin{gathered}
+  b_{\mathrm{new}}=\frac{8(3ξ_{\mathrm{new}}-1)(12ξ_{\mathrm{new}}^2-40ξ_{\mathrm{new}}+15)}
+  {9(2ξ_{\mathrm{new}}+1)(24ξ_{\mathrm{new}}^2-20ξ_{\mathrm{new}}+5)},
+  \ell_{\mathrm{new}}=\frac{5-6ξ_{\mathrm{new}}}{9+18ξ_{\mathrm{new}}},\qquad
+  κ_{\mathrm{new}}=\frac{18ξ_{\mathrm{new}}+5}{18ξ_{\mathrm{new}}+9}
+  =2B_{\mathrm{new}}-1. \end{gathered} \] We also prove its optimality within the explicitly specified exponent comparison system. This result has been formalized by Lean [Liu26].</summary>
+    <category term="math.NT" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="math.RT" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-08T16:18:53Z</published>
+    <arxiv:comment>Comments are welcome</arxiv:comment>
+    <arxiv:primary_category term="math.NT"/>
+    <author>
+      <name>Baiying Liu</name>
+    </author>
+  </entry>
+</feed>

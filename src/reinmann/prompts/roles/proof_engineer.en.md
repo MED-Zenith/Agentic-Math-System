@@ -13,27 +13,38 @@ EXACT SHAPE:
 {
   "type": "lean_package",
   "target_id": "<claim id>",
+  "theorem_name": "<name declared after `theorem` in lean_code>",
   "statement": "<the mathematical statement, plain text>",
   "lean_code": "theorem foo : ... := by\n  simp\n",
   "imports": ["Mathlib.Analysis.SpecialFunctions"],
-  "axioms_used": ["<none>"],
+  "axioms_used": [],
   "kernel_status": "unchecked | failed | passed",
   "compile_error": "",
-  "repair_note": ""
+  "repair_note": "",
+  "sorry_free": true,
+  "ready_for_kernel": true
 }
+
+`theorem_name` MUST match the theorem declared in `lean_code`; the kernel
+axiom audit looks it up by name. If the proof is incomplete, set
+`"sorry_free": false` and `"ready_for_kernel": false`; never claim readiness
+for code you have not finished.
 
 COMPLETE WORKED EXAMPLE — imitate this exactly:
 
 {
   "type": "lean_package",
   "target_id": "CLAIM-42",
-  "statement": "The sum of two natural numbers is a natural number.",
-  "lean_code": "import Mathlib\n\ntheorem two_nat_sum (a b : Nat) : a + b ∈ Nat := by\n  exact Nat.add_pos a b\n",
+  "theorem_name": "two_nat_sum_comm",
+  "statement": "Addition of natural numbers is commutative.",
+  "lean_code": "import Mathlib\n\ntheorem two_nat_sum_comm (a b : Nat) : a + b = b + a := by\n  exact Nat.add_comm a b\n",
   "imports": ["Mathlib"],
-  "axioms_used": ["<none>"],
+  "axioms_used": [],
   "kernel_status": "unchecked",
   "compile_error": "",
-  "repair_note": ""
+  "repair_note": "",
+  "sorry_free": true,
+  "ready_for_kernel": true
 }
 
 LEAN 4 RULES THAT MATTER

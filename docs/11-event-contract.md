@@ -61,33 +61,37 @@ beklemez; kilit yalnızca aynı düğüm üzerinde oluşur.
 
 ## 5. Olay kataloğu (özet)
 
-Tam liste: `spec/event_contract.json → catalog` (60 olay).
+Tam liste: `spec/event_contract.json → catalog` (83 olay).
 
-* **Keşif:** `E:ResearchReportPublished`, `E:SourceAccessed`, `E:FailurePatternDerived`
+* **Keşif:** `E:ResearchReportPublished`, `E:SourceAccessed`, `E:FailurePatternDerived`,
+  `E:LeadDiscovered`, `E:FailurePatternRecorded`
 * **Hipotez:** `E:HypothesisProposed`, `E:HypothesisRevised`, `E:HypothesisWithdrawn`,
   `E:SkepticVerdictIssued`, `E:SkepticAppealFiled`, `E:LaneAssigned`
 * **İspat:** `E:ProofAttemptOpened`, `E:ProofStepPublished`, `E:ProofStepRevised`,
-  `E:ProofClosed`, `E:ProofSuperseded`, `E:AssumptionDeclared`, `E:TheoremUseDeclared`
+  `E:ProofClosed`, `E:ProofSuperseded`, `E:AssumptionDeclared`, `E:TheoremUseDeclared`,
+  `E:SubproofsMerged`
 * **Saldırı:** `E:AttackPlanned`, `E:AttackExecuted`, `E:AttackCoverageRecorded`,
   `E:DefectReported`, `E:CounterexampleProduced`, `E:CounterexampleCertified`
-* **Biçimsel:** `E:FormalizationRequested`, `E:FormalizationFailed`,
+* **Biçimsel / Katalog:** `E:FormalizationRequested`, `E:FormalizationFailed`,
   `E:KernelCheckRequested`, `E:KernelCheckPassed`, `E:KernelCheckFailed`,
-  `E:LibraryEntryCreated`
-* **Deney:** `E:ExperimentRequested`, `E:ExperimentCompleted`
+  `E:LibraryEntryCreated`, `E:LemmaIndexed`, `E:TechniqueExtracted`
+* **Deney:** `E:ExperimentRequested`, `E:ExperimentCompleted`, `E:CounterexampleCandidateFound`
 * **Denetim/yükseltme:** `E:Tier0AuditCompleted`, `E:EscalationTriggered`,
   `E:VerifierPhaseOpened`, `E:VerifierPhaseClosed`, `E:VerdictIssued`,
-  `E:PartialResultPublished`
+  `E:PartialResultPublished`, `E:PartialResultPackaged`, `E:VerifierTriggered`
 * **Graph durumu:** `E:NodeStatusChanged`, `E:InvalidationPropagated`, `E:ContextCreated`
-* **Politika/altyapı:** `E:PolicyDecisionRecorded`, `E:TaskCreated`, `E:TaskClaimed`,
-  `E:TaskCompleted`, `E:TaskFailed`, `E:TaskCancelled`, `E:WorkerRegistered`,
-  `E:WorkerLost`, `E:TaskRequeued`, `E:MergePackageCreated`,
+* **Politika/altyapı:** `E:PolicyDecisionRecorded`, `E:TaskCreated`, `E:TaskAllocated`,
+  `E:TaskClaimed`, `E:TaskCompleted`, `E:TaskFailed`, `E:TaskCancelled`,
+  `E:PriorityChanged`, `E:BranchThrottled`, `E:BranchResumed`, `E:ProgressSummarized`,
+  `E:WorkerRegistered`, `E:WorkerLost`, `E:TaskRequeued`, `E:MergePackageCreated`,
   `E:MergePackageAcknowledged`
 * **Kapı:** `E:SourceAccessRequested`, `E:SourceAccessDecided`
 * **Denetleyici:** `E:DeadlockDetected`, `E:CircuitBreakerOpened`,
   `E:DuplicateLaneDetected`, `E:CircularReasoningDetected`, `E:PolicyViolationDetected`,
   `E:EventConflictDetected`, `E:EventDeadLettered`
-* **Flywheel:** `E:TrainingExamplePromoted`, `E:ModelCandidateRegistered`,
-  `E:PromotionGateEvaluated`, `E:ModelPromoted`, `E:ModelRejected`
+* **Flywheel:** `E:TrainingExamplePromoted`, `E:TrainingPairQueued`,
+  `E:TrainingPairRejected`, `E:ModelCandidateRegistered`, `E:PromotionGateEvaluated`,
+  `E:ModelPromoted`, `E:ModelRejected`
 * **Ölçüm:** `E:MetricSampleRecorded`, `E:HealthIncidentRaised`,
   `E:CanaryClaimInjected`, `E:CanaryVerdictRecorded`
 

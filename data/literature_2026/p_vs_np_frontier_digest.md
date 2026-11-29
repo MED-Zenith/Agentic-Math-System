@@ -1,0 +1,534 @@
+# REINMANN — P vs NP ve Hesaplamalı Karmaşıklık Bilgi Tabanı Özeti
+
+- **Toplam Kayıt:** `168`
+- **Kaynak Dağılımı:** `{"CANONICAL_FLASH_CORPUS": 44, "SOAK_ORACLE_DISCOVERY": 119, "LITERATURE_2026_DEEP_INTAKE": 5}`
+- **Epistemik Durumlar:** `{"KNOWN_THEOREM": 37, "KNOWN_CONDITIONAL": 7, "UNVERIFIED_INTAKE_NOTE": 124}`
+- **Anayasal İlke (`INV-01`):** Tüm harici/kullanıcı girişleri `UNVERIFIED_INTAKE_NOTE` olarak kaydedilir ve `is_sufficient_for_p_neq_np = False` kilidine tabidir.
+
+## CIRCUIT_LOWER_BOUNDS (57)
+
+- **`KB_PVSNP_WILLIAMS_2014_NEXP_NOT_IN_ACC0`** — *Nonuniform ACC Circuit Lower Bounds* (R. Ryan Williams, 2014) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** NEXP not subseteq ACC^0: For every fixed constant depth d >= 1, modulus m >= 2, and exponent k >= 1, NTIME[2^n] cannot be computed by non-uniform ACC^0[m] circuits of depth d and size n^k. By the algorithms-to-lower-bounds theorem, deciding ACC^0-SAT on n-variable circuits of size 2^{n^eps} in time O(2^n / n^omega(1)) (Williams achieves O(2^{n - n^eps})) implies NEXP not subseteq ACC^0 (and E^NP not subseteq ACC^0).
+  - **Formül / Sınır:** `T_{ACC-SAT}(n, s=2^{n^eps}) = O(2^{n - n^eps}) < 2^n / n^{omega(1)} ==> NEXP not subseteq ACC^0`
+- **`KB_PVSNP_MURRAY_WILLIAMS_2020_NQP_NOT_IN_ACC0_THR`** — *Circuit Lower Bounds for Nondeterministic Quasi-Polytime from a New Easy Witness Lemma* (Cody D. Murray, R. Ryan Williams, 2020) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** NQP not subseteq ACC^0 o THR: For every fixed constant k >= 1, NQP = NTIME[n^{log^{O(1)} n}] does not have non-uniform ACC^0 o THR circuits of size n^{log^k n}. Core Easy Witness Lemma for NP: if NP subseteq SIZE(n^k), then NP-witnesses admit Boolean circuits of size n^{O(k^3)}.
+  - **Formül / Sınır:** `NP subseteq SIZE(n^k) ==> NP-witnesses in SIZE(n^{O(k^3)}); NTIME[n^{log^{O(1)} n}] not subseteq ACC^0 o THR[n^{log^k n}]`
+- **`KB_PVSNP_FGHK_2016_3_PLUS_1_86_N_LOWER_BOUND`** — *A Better-Than-3n Lower Bound for the Circuit Complexity of an Explicit Function* (Magnus Gausdal Find, Alexander Golovnev, Edward A. Hirsch, Alexander S. Kulikov, 2016) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** There exists an explicit family of Boolean functions f_n : {0,1}^n -> {0,1} in P (an affine disperser for sublinear dimension d = o(n)) such that any Boolean circuit over the full binary basis B_2 computing f_n has size C_{B_2}(f_n) >= (3 + 1/86)n - o(n), breaking Blum's (1984) 3n - o(n) barrier.
+  - **Formül / Sınır:** `C_{B_2}(f_n) >= (3 + 1/86)*n - o(n) ≈ 3.0116*n - o(n)`
+- **`KB_PVSNP_LI_YANG_2022_3_1_N_LOWER_BOUND`** — *3.1n - o(n) Circuit Lower Bounds for Explicit Functions* (Jiatu Li, Tianqi Yang, 2022) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** There exists an explicit Boolean function family f_n : {0,1}^n -> {0,1} in P (an affine disperser for sublinear dimension o(n)) whose general Boolean circuit size over the full binary basis B_2 satisfies C_{B_2}(f_n) >= 3.1n - o(n).
+  - **Formül / Sınır:** `C_{B_2}(f_n) >= 3.1*n - o(n)`
+- **`KB_PVSNP_HASTAD_1998_TAL_2014_FORMULA_SHRINKAGE`** — *The Shrinkage Exponent of De Morgan Formulas is 2 and Tight Lower Bounds for Andreev's Function* (Johan Hastad (1998); Avishay Tal (2014), 2014) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** For De Morgan formula size L(f) under p-random restrictions rho ~ R_p, Hastad (1998) proved E[L(f|_rho)] <= O(p^2 (log(1/p))^{3/2} L(f) + p sqrt(L(f))) (shrinkage exponent Gamma = 2 up to polylog), and Tal (2014) removed the polylog factor to prove E[L(f|_rho)] <= O(p^2 L(f) + p sqrt(L(f))). For Andreev's explicit function A_n in P, this yields L(A_n) = Omega(n^3 / (log^2 n * log log n)) = Omega(n^{3 - o(1)}).
+  - **Formül / Sınır:** `Gamma = 2; E[L(f|_rho)] <= O(p^2 * L(f) + p * sqrt(L(f))); L(Andreev_n) = Omega(n^{3 - o(1)})`
+- **`KB_PVSNP_DISC_01_FOURIER_SPECTRUM_MAJ3_AND_MOD3`** — *Fourier-Walsh Spectrum, Total Influence, and Noise Stability of Majority-3* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 3-bit Majority function MAJ_3(x) = sign(x_1 + x_2 + x_3) on {-1, +1}^3, the nonzero Fourier-Walsh coefficients are f_hat({1}) = f_hat({2}) = f_hat({3}) = 1/2 and f_hat({1,2,3}) = -1/2, yielding Parseval energy 1, exact total influence I(MAJ_3) = 3/2, and noise stability Stab_rho(MAJ_3) = (3/4)*rho + (1/4)*rho^3.
+  - **Formül / Sınır:** `I(\mathrm{MAJ}_3)=\dfrac{3}{2}\quad\text{and}\quad \mathrm{Stab}_{1/2}(\mathrm{MAJ}_3)=\dfrac{13}{32}`
+- **`KB_PVSNP_DISC_05_HASTAD_SWITCHING_LEMMA_RESTRICTION_PROBABILITY`** — *Exact Random Restriction Survival & Decision Tree Depth Probability for Disjoint 2-CNF* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the disjoint 2-CNF formula F = (x_1 OR x_2) AND (x_3 OR x_4) AND (x_5 OR x_6) under an i.i.d. random restriction assigning each variable to '*' (free), 0, or 1 with probability 1/3 each, the exact probability that F|rho remains non-constant is 43/81 and the exact probability that decision-tree depth DT(F|rho) >= 2 is 79/243.
+  - **Formül / Sınır:** `\Pr_\rho[F|_\rho\text{ is non-constant}]=\dfrac{43}{81},\qquad \Pr_\rho[DT(F|_\rho)\ge 2]=\dfrac{79}{243}`
+- **`KB_PVSNP_ATTACK_01_POLYNOMIAL_THRESHOLD_DEGREE_TRIBES_2_2`** — *Multilinear Degree, Sensitivity, Block Sensitivity, and L2 Norm of TRIBES_{2,2}* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For TRIBES_{2,2}(x) = (x_1 AND x_2) OR (x_3 AND x_4) on {0,1}^4, the exact real multilinear polynomial representation is x_1*x_2 + x_3*x_4 - x_1*x_2*x_3*x_4 with exact degree deg_R(f) = 4, F_2 ANF degree deg_{F_2}(f) = 4, sensitivity s(f) = 2, block sensitivity bs(f) = 2, and expectation E[f^2] = 7/16.
+  - **Formül / Sınır:** `\deg_{\mathbb R}(f)=4,\quad s(f)=2\ (C(f)=2),\quad s(f)^2=4\ge 4=\deg_{\mathbb R}(f),\quad \mathbb E[f^2]=\dfrac{7}{16}`
+- **`KB_PVSNP_DISC_110_DYNAMIC_SYNTHESIS`** — *Degree-1 Approximate Error Minimax Bound for OR_3 (k=101)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For g(x) = 1 - 2*OR_3(x) on {0,1}^3, the exact minimax degree-1 L_infty approximation error is eps_1 = 2/3.
+  - **Formül / Sınır:** `\frac{2}{3}`
+- **`KB_PVSNP_DISC_112_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_3 (k=103)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_3(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^3, the exact Hamming weight is 2.
+  - **Formül / Sınır:** `2`
+- **`KB_PVSNP_DISC_17_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_4 (k=5)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 4-dimensional hypercube Q_4 (16 vertices), Huang's recursive signed adjacency matrix A_4 satisfies A_4^2 = 4*I_16, fourth-moment trace Tr(A_4^4) = 256, and induced subgraph eigenvalue lower bound sqrt(4).
+  - **Formül / Sınır:** `A_4^2 = 4 I_{16},\quad \operatorname{spec}(A_4) = \{+2^{(8)},\,-2^{(8)}\},\quad \operatorname{Tr}(A_4^4) = 256,\quad \lambda\text{-bound} = \sqrt{4} = 2`
+- **`KB_PVSNP_DISC_114_DYNAMIC_SYNTHESIS`** — *Degree-1 Approximate Error Minimax Bound for OR_4 (k=109)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For g(x) = 1 - 2*OR_4(x) on {0,1}^4, the exact minimax degree-1 L_infty approximation error is eps_1 = 3/4.
+  - **Formül / Sınır:** `\frac{3}{4}`
+- **`KB_PVSNP_DISC_116_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_4 (k=111)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_4(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^4, the exact Hamming weight is 5.
+  - **Formül / Sınır:** `5`
+- **`KB_PVSNP_DISC_118_DYNAMIC_SYNTHESIS`** — *Degree-1 Approximate Error Minimax Bound for OR_5 (k=117)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For g(x) = 1 - 2*OR_5(x) on {0,1}^5, the exact minimax degree-1 L_infty approximation error is eps_1 = 4/5.
+  - **Formül / Sınır:** `\frac{4}{5}`
+- **`KB_PVSNP_DISC_120_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_5 (k=119)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_5(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^5, the exact Hamming weight is 11.
+  - **Formül / Sınır:** `11`
+- **`KB_PVSNP_DISC_122_DYNAMIC_SYNTHESIS`** — *Degree-1 Approximate Error Minimax Bound for OR_6 (k=125)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For g(x) = 1 - 2*OR_6(x) on {0,1}^6, the exact minimax degree-1 L_infty approximation error is eps_1 = 5/6.
+  - **Formül / Sınır:** `\frac{5}{6}`
+- **`KB_PVSNP_DISC_124_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_6 (k=127)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_6(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^6, the exact Hamming weight is 22.
+  - **Formül / Sınır:** `22`
+- **`KB_PVSNP_DISC_126_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_5 (k=146)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 5-bit Set Disjointness DISJ_5, the 32x32 communication matrix D_5 = [[1,1],[1,0]]^(tensor 5) has det(D_5) = 1, full rank_Q(D_5) = 32, and log-rank communication lower bound 5.
+  - **Formül / Sınır:** `\det(D_5)=1,\quad \operatorname{rank}_{\mathbb Q}(D_5)=32`
+- **`KB_PVSNP_DISC_129_DYNAMIC_SYNTHESIS`** — *Degree-1 Approximate Error Minimax Bound for OR_5 (k=149)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For g(x) = 1 - 2*OR_5(x) on {0,1}^5, the exact minimax degree-1 L_infty approximation error is eps_1 = 4/5.
+  - **Formül / Sınır:** `\frac{4}{5}`
+- **`KB_PVSNP_DISC_131_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_5 (k=151)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_5(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^5, the exact Hamming weight is 11.
+  - **Formül / Sınır:** `11`
+- **`KB_PVSNP_DISC_133_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_6 (k=153)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 6-dimensional hypercube Q_6 (64 vertices), Huang's recursive signed adjacency matrix A_6 satisfies A_6^2 = 6*I_64, fourth-moment trace Tr(A_6^4) = 2304, and induced subgraph eigenvalue lower bound sqrt(6).
+  - **Formül / Sınır:** `A_6^2 = 6 I_{64},\quad \operatorname{spec}(A_6) = \{+\sqrt{6}^{(32)},\,-\sqrt{6}^{(32)}\},\quad \operatorname{Tr}(A_6^4) = 2304,\quad \lambda\text{-magnitude bound} = \sqrt{6}`
+- **`KB_PVSNP_DISC_163_DYNAMIC_SYNTHESIS`** — *Degree-1 Approximate Error Minimax Bound for OR_7 (k=181)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For g(x) = 1 - 2*OR_7(x) on {0,1}^7, the exact minimax degree-1 L_infty approximation error is eps_1 = 6/7.
+  - **Formül / Sınır:** `6/7`
+- **`KB_PVSNP_DISC_165_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_7 (k=183)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_7(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^7, the exact Hamming weight is 43.
+  - **Formül / Sınır:** `43`
+- **`KB_PVSNP_DISC_167_DYNAMIC_SYNTHESIS`** — *B2 Circuit Upper Bound vs De Morgan Formula Lower Bound for PARITY_8 (k=185)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_8, bounded fan-in B2 circuits achieve size C_B2 <= 7, whereas Khrapchenko's De Morgan formula lower bound enforces L >= 64.
+  - **Formül / Sınır:** `7 \text{ XOR gates (circuit upper bound)},\quad 64 \text{ (Khrapchenko De Morgan formula lower bound for } n=8\text{)}`
+- **`KB_PVSNP_DISC_111_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_3 (k=102)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_3, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 12 edges and Khrapchenko De Morgan formula size lower bound L >= 9.
+  - **Formül / Sınır:** `|E|=12,\quad L(PARITY_3)\ge 9`
+- **`KB_PVSNP_DISC_119_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_5 (k=118)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_5, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 80 edges and Khrapchenko De Morgan formula size lower bound L >= 25.
+  - **Formül / Sınır:** `|E|=80,\quad L(\mathrm{PARITY}_5)\ge 25`
+- **`KB_PVSNP_DISC_123_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_6 (k=126)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_6, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 192 edges and Khrapchenko De Morgan formula size lower bound L >= 36.
+  - **Formül / Sınır:** `|E|=192,\quad \dfrac{|E|^2}{|X|\,|Y|}=36`
+- **`KB_PVSNP_DISC_169_DYNAMIC_SYNTHESIS`** — *Degree-1 Approximate Error Minimax Bound for OR_8 (k=189)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For g(x) = 1 - 2*OR_8(x) on {0,1}^8, the exact minimax degree-1 L_infty approximation error is eps_1 = 7/8.
+  - **Formül / Sınır:** `\frac{7}{8}`
+- **`KB_PVSNP_DISC_170_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_8 (k=190)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_8, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 1024 edges and Khrapchenko De Morgan formula size lower bound L >= 64.
+  - **Formül / Sınır:** `|E| = 1024,\quad L(\mathrm{PARITY}_8) \ge \dfrac{|E|^2}{|X|\,|Y|} = 64`
+- **`KB_PVSNP_DISC_134_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_6 (k=154)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 6-bit Set Disjointness DISJ_6, the 64x64 communication matrix D_6 = [[1,1],[1,0]]^(tensor 6) has det(D_6) = 1, full rank_Q(D_6) = 64, and log-rank communication lower bound 6.
+  - **Formül / Sınır:** `\det(D_6)=1,\ \operatorname{rank}_{\mathbb Q}(D_6)=64,\ \mathrm{CC}_{\text{lower}}=\lceil\log_2 64\rceil=6`
+- **`KB_PVSNP_DISC_137_DYNAMIC_SYNTHESIS`** — *Degree-1 Approximate Error Minimax Bound for OR_6 (k=157)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For g(x) = 1 - 2*OR_6(x) on {0,1}^6, the exact minimax degree-1 L_infty approximation error is eps_1 = 5/6.
+  - **Formül / Sınır:** `\frac{5}{6}`
+- **`KB_PVSNP_DISC_171_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_8 (k=191)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_8(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^8, the exact Hamming weight is 85.
+  - **Formül / Sınır:** `85`
+- **`KB_PVSNP_DISC_138_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_6 (k=158)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_6, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 192 edges and Khrapchenko De Morgan formula size lower bound L >= 36.
+  - **Formül / Sınır:** `|E| = 192,\quad \dfrac{|E|^2}{|X|\,|Y|} = 36`
+- **`KB_PVSNP_DISC_139_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_6 (k=159)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_6(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^6, the exact Hamming weight is 22.
+  - **Formül / Sınır:** `22`
+- **`KB_PVSNP_DISC_142_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_3 (k=162)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 3-bit Set Disjointness DISJ_3, the 8x8 communication matrix D_3 = [[1,1],[1,0]]^(tensor 3) has det(D_3) = 1, full rank_Q(D_3) = 8, and log-rank communication lower bound 3.
+  - **Formül / Sınır:** `\det(D_3)=1,\quad \operatorname{rank}_{\mathbb Q}(D_3)=8,\quad \mathrm{CC}_{\text{lower}}=\lceil\log_2 8\rceil=3`
+- **`KB_PVSNP_DISC_147_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_3 (k=167)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_3(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^3, the exact Hamming weight is 2.
+  - **Formül / Sınır:** `2`
+- **`KB_PVSNP_DISC_150_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_4 (k=170)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 4-bit Set Disjointness DISJ_4, the 16x16 communication matrix D_4 = [[1,1],[1,0]]^(tensor 4) has det(D_4) = 1, full rank_Q(D_4) = 16, and log-rank communication lower bound 4.
+  - **Formül / Sınır:** `\det(D_4)=1,\ \operatorname{rank}_{\mathbb Q}(D_4)=16,\ \mathrm{CC}_{\text{lower}}=\lceil\log_2 16\rceil=4`
+- **`KB_PVSNP_DISC_154_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_4 (k=174)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_4, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 32 edges and Khrapchenko De Morgan formula size lower bound L >= 16.
+  - **Formül / Sınır:** `|E|=32,\quad \dfrac{|E|^2}{|X|\,|Y|}=16,\quad \text{depth}\ge 4`
+- **`KB_PVSNP_DISC_155_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_4 (k=175)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_4(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^4, the exact Hamming weight is 5.
+  - **Formül / Sınır:** `5`
+- **`KB_PVSNP_DISC_158_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_5 (k=178)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 5-bit Set Disjointness DISJ_5, the 32x32 communication matrix D_5 = [[1,1],[1,0]]^(tensor 5) has det(D_5) = 1, full rank_Q(D_5) = 32, and log-rank communication lower bound 5.
+  - **Formül / Sınır:** `\det(D_5)=1,\ \operatorname{rank}_{\mathbb Q}(D_5)=32,\ \mathrm{CC}_{\text{lower}}=\lceil\log_2 32\rceil=5`
+- **`KB_PVSNP_DISC_115_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_4 (k=110)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_4, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 32 edges and Khrapchenko De Morgan formula size lower bound L >= 16.
+  - **Formül / Sınır:** `|E|=32,\quad \dfrac{|E|^2}{|X||Y|}=16,\quad \text{min depth}=4`
+- **`KB_PVSNP_DISC_130_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_5 (k=150)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_5, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 80 edges and Khrapchenko De Morgan formula size lower bound L >= 25.
+  - **Formül / Sınır:** `|E|=80,\quad L_{\min}=25`
+- **`KB_PVSNP_DISC_141_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_3 (k=161)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 3-dimensional hypercube Q_3 (8 vertices), Huang's recursive signed adjacency matrix A_3 satisfies A_3^2 = 3*I_8, fourth-moment trace Tr(A_3^4) = 72, and induced subgraph eigenvalue lower bound sqrt(3).
+  - **Formül / Sınır:** `A_3^2 = 3 I_8,\quad \operatorname{spec}(A_3)=\{+\sqrt{3}^{(4)},\,-\sqrt{3}^{(4)}\},\quad \operatorname{Tr}(A_3^4)=72,\quad \lambda_1(A_3[H])\ge\sqrt{3}`
+- **`KB_PVSNP_DISC_146_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_3 (k=166)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_3, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 12 edges and Khrapchenko De Morgan formula size lower bound L >= 9.
+  - **Formül / Sınır:** `|E|=12,\quad L(PARITY_3)\ge 9`
+- **`KB_PVSNP_DISC_153_DYNAMIC_SYNTHESIS`** — *Degree-1 Approximate Error Minimax Bound for OR_4 (k=173)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For g(x) = 1 - 2*OR_4(x) on {0,1}^4, the exact minimax degree-1 L_infty approximation error is eps_1 = 3/4.
+  - **Formül / Sınır:** `\frac{3}{4}`
+- **`KB_PVSNP_DISC_157_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_5 (k=177)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 5-dimensional hypercube Q_5 (32 vertices), Huang's recursive signed adjacency matrix A_5 satisfies A_5^2 = 5*I_32, fourth-moment trace Tr(A_5^4) = 800, and induced subgraph eigenvalue lower bound sqrt(5).
+  - **Formül / Sınır:** `A_5^2 = 5 I_{32},\quad \operatorname{spec}(A_5)=\{+\sqrt{5}^{(16)},\,-\sqrt{5}^{(16)}\},\quad \operatorname{Tr}(A_5^4)=800,\quad \lambda_1(A_5[H])\ge\sqrt{5}\ \text{for }|H|>16`
+- **`KB_PVSNP_DISC_161_DYNAMIC_SYNTHESIS`** — *B2 Circuit Upper Bound vs De Morgan Formula Lower Bound for PARITY_7 (k=177)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_7, bounded fan-in B2 circuits achieve size C_B2 <= 6, whereas Khrapchenko's De Morgan formula lower bound enforces L >= 49.
+  - **Formül / Sınır:** `C_{B2}(\text{PARITY}_7) \le 6,\quad L_{\text{De Morgan}}(\text{PARITY}_7) \ge 49`
+- **`KB_PVSNP_DISC_164_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_7 (k=182)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_7, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 448 edges and Khrapchenko De Morgan formula size lower bound L >= 49.
+  - **Formül / Sınır:** `|E|=448,\quad L(\mathrm{PARITY}_7)\ge \dfrac{|E|^2}{|X||Y|}=49`
+- **`KB_PVSNP_DISC_173_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_5 (k=209)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 5-dimensional hypercube Q_5 (32 vertices), Huang's recursive signed adjacency matrix A_5 satisfies A_5^2 = 5*I_32, fourth-moment trace Tr(A_5^4) = 800, and induced subgraph eigenvalue lower bound sqrt(5).
+  - **Formül / Sınır:** `A_5^2 = 5 I_{32},\quad \operatorname{spec}(A_5)=\{+\sqrt{5}^{(16)},\,-\sqrt{5}^{(16)}\},\quad \operatorname{Tr}(A_5^4)=800,\quad \lambda_1(A_5[H])\ge\sqrt{5}\ \text{for }|H|>16`
+- **`KB_PVSNP_DISC_174_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_5 (k=210)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 5-bit Set Disjointness DISJ_5, the 32x32 communication matrix D_5 = [[1,1],[1,0]]^(tensor 5) has det(D_5) = 1, full rank_Q(D_5) = 32, and log-rank communication lower bound 5.
+  - **Formül / Sınır:** `\det(D_5)=1,\ \operatorname{rank}_{\mathbb Q}(D_5)=32,\ \mathrm{CC}_{\text{lower}}=\lceil\log_2 32\rceil=5`
+- **`KB_PVSNP_DISC_179_DYNAMIC_SYNTHESIS`** — *Hamming Weight & Top-Monomial Parity Criterion for MOD3_5 (k=215)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_5(x) = 1 iff sum(x) mod 3 == 0 on {0,1}^5, the exact Hamming weight is 11.
+  - **Formül / Sınır:** `11`
+- **`KB_PVSNP_DISC_181_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_6 (k=217)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 6-dimensional hypercube Q_6 (64 vertices), Huang's recursive signed adjacency matrix A_6 satisfies A_6^2 = 6*I_64, fourth-moment trace Tr(A_6^4) = 2304, and induced subgraph eigenvalue lower bound sqrt(6).
+  - **Formül / Sınır:** `A_6^2 = 6\,I_{64},\quad \operatorname{spec}(A_6)=\{+\sqrt{6}^{(32)},\,-\sqrt{6}^{(32)}\},\quad \operatorname{Tr}(A_6^4)=2304,\quad \lambda_1(A_6[H])\ge\sqrt{6}\ \text{for }|H|>32`
+- **`KB_PVSNP_DISC_182_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_6 (k=218)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 6-bit Set Disjointness DISJ_6, the 64x64 communication matrix D_6 = [[1,1],[1,0]]^(tensor 6) has det(D_6) = 1, full rank_Q(D_6) = 64, and log-rank communication lower bound 6.
+  - **Formül / Sınır:** `\det(D_6)=1,\ \operatorname{rank}_{\mathbb Q}(D_6)=64,\ \mathrm{CC}_{\text{lower}}=\lceil\log_2 64\rceil=6`
+- **`KB_PVSNP_DISC_185_DYNAMIC_SYNTHESIS`** — *Degree-1 Approximate Error Minimax Bound for OR_6 (k=221)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For g(x) = 1 - 2*OR_6(x) on {0,1}^6, the exact minimax degree-1 L_infty approximation error is eps_1 = 5/6.
+  - **Formül / Sınır:** `\frac{5}{6}`
+- **`KB_PVSNP_DISC_186_DYNAMIC_SYNTHESIS`** — *Khrapchenko Formula Lower Bound & KW Edges for PARITY_6 (k=222)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_6, the Hamming-1 Karchmer-Wigderson bipartite matrix has |E| = 192 edges and Khrapchenko De Morgan formula size lower bound L >= 36.
+  - **Formül / Sınır:** `|E| = 192,\quad L(\mathrm{PARITY}_6) \ge \dfrac{|E|^2}{|X||Y|} = 36`
+- **`KB_PVSNP_DISC_149_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_4 (k=169)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 4-dimensional hypercube Q_4 (16 vertices), Huang's recursive signed adjacency matrix A_4 satisfies A_4^2 = 4*I_16, fourth-moment trace Tr(A_4^4) = 256, and induced subgraph eigenvalue lower bound sqrt(4).
+  - **Formül / Sınır:** `A_4^2=4I_{16},\ \operatorname{spec}(A_4)=\{+2^{(8)},-2^{(8)}\},\ \operatorname{Tr}(A_4^4)=256,\ \lambda_1\text{-bound}=\sqrt{4}=2`
+- **`KB_ANTHROPIC_2026_FLAT_CASE_COMPLETE_NETWORK`** — *Flat-Case Superpolynomial Algebraic Bound via Complete-Network Polynomial and Euclidean Cube Hub Routing* (Claude (Anthropic), 2026) [UNVERIFIED_INTAKE_NOTE | `LITERATURE_2026_DEEP_INTAKE`]
+  - **İfade:** Under the Flat hypothesis (all finite R^d subsets are prices), every arithmetic or approximate circuit for HC_m (all char) or PERM_m (char!=2) has size > 2^{c(log m)^{4/3}}: the complete-network polynomial f_{k,l} has >= 2k^2/9 wires crossing every balanced cut, while Euclidean facet-centre hub routing + midpoint almost-convexity (lem_few, prop_cube) caps 2^k balanced pieces, evading matrix-rank barriers (EGOW18, GMOW19).
+  - **Formül / Sınır:** `k = r^2, l = 100r => log m = O(r^3), log L = Omega(r^4) = Omega((log m)^{4/3}); balanced cuts of K_k cross >= 2k^2/9 wires`
+
+## META_COMPLEXITY_MCSP (5)
+
+- **`KB_PVSNP_KABANETS_CAI_2000_MCSP_OWF_NATURAL_PROOFS`** — *Circuit Minimization Problem (MCSP), One-Way Functions, and Natural Proofs* (Valentine Kabanets, Jin-Yi Cai, 2000) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** For MCSP = {(tt(f), s) : size(f) <= s}: (1) If MCSP is NP-complete under standard ('natural', poly-time many-one, length-respecting) reductions, then EXP not subseteq P/poly. (2) If MCSP in P/poly (or BPP), then no cryptographically secure one-way functions or PRGs exist, because an MCSP algorithm yields a Razborov-Rudich Natural Proof distinguisher.
+  - **Formül / Sınır:** `(SAT <=_m^{natural} MCSP ==> EXP not subseteq P/poly) AND (MCSP in P/poly ==> not exists OWF)`
+- **`KB_PVSNP_ILANGO_LOFF_OLIVEIRA_2020_MULTI_OUTPUT_MCSP`** — *NP-Hardness of Circuit Minimization for Multi-Output Functions* (Rahul Ilango, Bruno Loff, Igor C. Oliveira, 2020) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Computing the minimum general Boolean circuit size of a given total multi-output Boolean function f : {0,1}^n -> {0,1}^m (Multi-Output MCSP) is NP-hard under randomized polynomial-time many-one (RP) reductions; additionally, single-output MCSP with generator gates is RP-hard and approximating partial communication complexity within n^c is NP-hard.
+  - **Formül / Sınır:** `SAT <=_m^{RP} Multi-Output MCSP (f: {0,1}^n -> {0,1}^m)`
+- **`KB_PVSNP_HIRAHARA_2018_NON_BLACK_BOX_WC_TO_AC`** — *Non-Black-Box Worst-Case to Average-Case Reductions within NP* (Shuichi Hirahara, 2018) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** If Gap_{sigma,tau}MINKT (distinguishing KT(x) <= s from KT_tau(x) > s + tilde{O}(sqrt(s))) admits an errorless heuristic polynomial-time solver over the uniform distribution (in AvgP), then MINKT(x) can be approximated within additive error tilde{O}(sqrt(KT(x))) in worst-case ZPP.
+  - **Formül / Sınır:** `Gap_{s + tilde{O}(sqrt(s)), poly}MINKT in AvgP ==> tilde{O}(sqrt(k))-approx MINKT in ZPP`
+- **`KB_PVSNP_HIRAHARA_2022_META_COMPLEXITY_GAPK_PARTIAL_MCSP`** — *NP-Hardness of Learning Programs and Partial MCSP / Symmetry of Information from Meta-Complexity* (Shuichi Hirahara, 2022) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** (1) Partial MCSP (MCSP*), Partial MKTP, Partial MINKT*, and improper learning of polynomial-size programs are NP-hard under RP reductions, bypassing Ko's (1991) relativization barrier. (2) Average-case hardness of DistNP (excluding Heuristica) is tightly tied via GapK^{poly} to time-bounded Symmetry of Information.
+  - **Formül / Sınır:** `SAT <=_m^{RP} MCSP*; DistNP subseteq AvgP ==> time-bounded Symmetry of Information / GapK^{poly} collapse`
+- **`KB_ANTHROPIC_2026_CONTRACTING_POINCARE_ACCELERATOR`** — *Contracting-Case Indirect Diagonalization: Unitriangular CAT(0) Poincare, SL_h Tower Cutting, and Parse-Tree Accelerators* (Claude (Anthropic), 2026) [UNVERIFIED_INTAKE_NOTE | `LITERATURE_2026_DEEP_INTAKE`]
+  - **İfade:** Under the Contracting hypothesis (D(mu)<=s*D(1), s<sqrt(mu)), arithmetic/approximate circuits for HC_m or PERM_m require size >= 2^{c(log m)^2 / log log m}: CAT(0) Poincare on U_h(F_2) yields Strassen-dual tensor rerouting laws, SL_h(F_2[s]/(s^{n+1})) tower tree-network cuts, and parse-tree accelerators triggering finite-field self-reference V = 1 + V without algebraic natural properties.
+  - **Formül / Sınır:** `Contracting (s < sqrt(mu)) => Poincare(U_h(F_2)) => cut load M^{-gamma} => accelerator v^H -> v^{H-16} => V = 1 + V in finite field E => Size >= 2^{c*(log m)^2 / log log m}`
+
+## ALGEBRAIC_GCT (33)
+
+- **`KB_PVSNP_VALIANT_1979_VNP_PERMANENT`** — *Valiant's Completeness Classes in Algebra and #P-Completeness of the Permanent* (Leslie G. Valiant, 1979) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Over any field F with char(F) != 2, the permanent family perm_n(X) is VNP-complete under p-projections while det_n is VP_{ws}-complete (and VQP-complete for VP under quasipolynomial projections). In the Boolean counting model, computing the permanent of 0-1 matrices is #P-complete.
+  - **Formül / Sınır:** `perm_n in VP_{ws} (det_m projection for m = poly(n)) <=> VNP = VP (for skew/quasipoly models); perm_{01} in FP => P = P^{#P} => PH collapse`
+- **`KB_PVSNP_MIGNON_RESSAYRE_2004_QUADRATIC_DC`** — *Quadratic Determinantal Complexity Lower Bound for the Permanent over Characteristic Zero* (Thierry Mignon, Nicolas Ressayre, 2004) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Over any field F of characteristic 0 (in particular C), the determinantal complexity dc(perm_n) -- minimum m such that perm_n(X) = det_m(L(X)) for affine linear L -- satisfies dc(perm_n) >= n^2 / 2 for all n >= 1.
+  - **Formül / Sınır:** `rank(H(perm_n)(P)) <= 2 * dc(perm_n) with rank(H(perm_n)(P)) >= n^2 => dc(perm_n) >= n^2 / 2`
+- **`KB_PVSNP_CAI_CHEN_LI_2010_CHAR_NEQ_2_DC`** — *Quadratic Determinantal Complexity Lower Bound for Permanent vs. Determinant in Any Characteristic != 2* (Jin-Yi Cai, Xi Chen, Dong Li, 2010) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Over every field F with char(F) != 2, the determinantal complexity of perm_n satisfies dc_F(perm_n) = Omega(n^2) (explicitly >= (n - 2)(n - 3)/2 for large n), matching the sharp char(F) = 2 transition where perm_n = det_n and dc(perm_n) = n.
+  - **Formül / Sınır:** `char(F) != 2 => dc_F(perm_n) >= (n-2)(n-3)/2 = Omega(n^2); char(F) = 2 => dc_F(perm_n) = n`
+- **`KB_PVSNP_MULMULEY_SOHONI_2001_2008_GCT`** — *Geometric Complexity Theory (GCT I & II): Orbit Closures and Representation-Theoretic Obstructions* (Ketan D. Mulmuley, Milind Sohoni, 2001) [KNOWN_CONDITIONAL | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Encodes VP vs VNP over C as Zariski orbit-closure inclusion: if border determinantal complexity bdc(perm_n) <= m, then padded permanent P_{n,m} in \overline{GL_{m^2}(C) . det_m}, giving a GL_{m^2}-equivariant surjection C[X_det]_d ->> C[X_perm]_d. Showing mult_lambda(C[X_perm]_d) > mult_lambda(C[X_det]_d) for all m = poly(n) separates VNP from VP.
+  - **Formül / Sınır:** `P_{n,m} in \overline{GL_{m^2}.det_m} => forall d, lambda: mult_lambda(C[X_perm]_d) <= mult_lambda(C[X_det]_d)`
+- **`KB_PVSNP_BURGISSER_IKENMEYER_PANOVA_2019_NO_OCCURRENCE`** — *No Occurrence Obstructions in Geometric Complexity Theory* (Peter Burgisser, Christian Ikenmeyer, Greta Panova, 2019) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** For all m >= n^{25} (n >= 2), there do NOT exist any representation-theoretic occurrence obstructions separating padded permanent orbit closure \overline{GL_{m^2} . P_{n,m}} from determinant orbit closure \overline{GL_{m^2} . det_m} over C: every irreducible GL_{m^2}-module V_lambda occurring in C[X_perm] also occurs with nonzero multiplicity in C[X_det].
+  - **Formül / Sınır:** `forall m >= n^{25}, forall lambda: mult_lambda(C[X_perm]) > 0 => mult_lambda(C[X_det]) > 0`
+- **`KB_PVSNP_IKENMEYER_PANOVA_2017_RECTANGULAR_KRONECKER`** — *Rectangular Kronecker Coefficients, Plethysms, and Coordinate-Ring Subtleties in GCT* (Christian Ikenmeyer, Greta Panova, 2017) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Rectangular Kronecker coefficients g(lambda, d x m, d x m) are strictly positive whenever d, m are at least quadratic in |lambda / lambda_1| (for padded-permanent shapes when m >= 3n^4/4), proving that even on open-orbit rings C[GL_{m^2}.det_m] rectangular-Kronecker occurrence obstructions vanish for superpolynomial m.
+  - **Formül / Sınır:** `g(lambda, d x m, d x m) > 0 for m, d = Omega(|lambda / lambda_1|^2) => no rectangular-Kronecker occurrence obstructions for m = Omega(n^4)`
+- **`KB_PVSNP_DORFLER_IKENMEYER_PANOVA_GESMUNDO_MULTIPLICITY_GCT`** — *Multiplicity Obstructions vs. Orbit-Closure Subtleties in Geometric Complexity Theory* (Julian Dorfler, Christian Ikenmeyer, Greta Panova, Fulvio Gesmundo, J. M. Landsberg, Michael Walter, Avi Wigderson, 2019) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Multiplicity obstructions (mult_lambda(C[X_hard]_d) > mult_lambda(C[X_easy]_d) > 0) are strictly stronger than occurrence obstructions (separating Chow vs secant varieties where occurrence obstructions fail); padding-free formulations (Tr(X^d) vs IMM/perm) and boundary ideals expose subtle differences between orbit invariants and orbit closures.
+  - **Formül / Sınır:** `exists lambda: mult_lambda(C[V_1]_d) > mult_lambda(C[V_2]_d) > 0 => V_1 not subseteq V_2 even without occurrence obstructions`
+- **`KB_PVSNP_AGRAWAL_VINAY_KOIRAN_TAVENAS_DEPTH4_CHASM`** — *Depth-4 Algebraic Chasm: Subexponential Reduction from General Circuits to Sigma-Pi-Sigma-Pi^{sqrt(d)}* (Manindra Agrawal, V. Vinay, Pascal Koiran, Sebastien Tavenas, 2015) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Every n-variate polynomial f of degree d computable by a size-s arithmetic circuit (d = O(n), s = poly(n)) is computable by a homogeneous depth-4 circuit Sigma-Pi-Sigma-Pi^{[O(sqrt(d))]} of size 2^{O(sqrt(d) log(ds) log n)} = n^{O(sqrt(n))}. Hence any n^{omega(sqrt(n))} depth-4 lower bound separates VP from VNP.
+  - **Formül / Sınır:** `f in VP (deg n) => Size_{Sigma-Pi-Sigma-Pi^{[sqrt{n}]}}(f) <= n^{O(sqrt{n})}; Size_{depth4}(perm_n) = n^{omega(sqrt{n})} => VP != VNP`
+- **`KB_PVSNP_LIMAYE_SRINIVASAN_TAVENAS_2021_LOW_DEPTH`** — *First Superpolynomial Lower Bounds Against Constant-Depth General Algebraic Circuits* (Nutan Limaye, Srikanth Srinivasan, Sebastien Tavenas, 2021) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Over any field F of characteristic 0 (or char > d), for d <= log N / log log N and any constant product-depth Delta >= 1, any algebraic circuit of product-depth Delta computing Iterated Matrix Multiplication IMM_{n,d} over N = d n^2 variables requires superpolynomial size N^{Omega(d^{exp(-O(Delta))})}.
+  - **Formül / Sınır:** `forall constant Delta >= 1, char(F)=0: Size_Delta(IMM_{n,d}) >= n^{Omega(d^{exp(-O(Delta))})}`
+- **`KB_PVSNP_DISC_07_RYSER_PERMANENT_INCLUSION_EXCLUSION_OPERATIONS`** — *Ryser Permanent vs Determinant Separation and Inclusion-Exclusion Multiplication Count* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 3x3 Hankel matrix A_{ij} = i + j - 1 (1 <= i,j <= 3), perm(A) = 126 while det(A) = 0; furthermore, for n = 5, Ryser's subset formula (-1)^n sum_{S != empty} (-1)^{|S|} prod_{i=1}^n sum_{j in S} x_{ij} reduces the row-product multiplications from naive 5!*4 = 480 down to (2^5 - 1)*4 = 124.
+  - **Formül / Sınır:** `\operatorname{perm}(A)=126,\quad \det(A)=0,\quad \text{Ryser } (n{-}1)(2^n{-}1)=124 \ \text{vs naive } n!(n{-}1)=480 \ (n=5)`
+- **`KB_PVSNP_DISC_02_PERMANENT_3X3_HESSIAN_RANK_LOWER_BOUND`** — *Mignon-Ressayre 9x9 Hessian Rank of perm_3 at Zero-Permanent Witness* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 3x3 permanent polynomial perm_3(X) evaluated at the zero-permanent matrix A = [[1, 1, 0], [1, -1, 0], [0, 0, 1]], we have perm_3(A) = 0, exact 9x9 Hessian rank rank_Q(H(perm_3)(A)) = 8, and tangent-space restricted Hessian rank on ker(grad perm_3(A)) equal to 6.
+  - **Formül / Sınır:** `\operatorname{rank}_{\mathbb{Q}} H = 8`
+- **`KB_PVSNP_DISC_19_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=6 (k=7)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 6, Ryser's subset formula reduces row-product multiplications from naive 6!*(6-1) = 3600 down to (2^6 - 1)*(6-1) = 315.
+  - **Formül / Sınır:** `315 \text{ and } 3600`
+- **`KB_PVSNP_DISC_31_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=9 (k=19)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 9, Ryser's subset formula reduces row-product multiplications from naive 9!*(9-1) = 2903040 down to (2^9 - 1)*(9-1) = 4088.
+  - **Formül / Sınır:** `4088 \text{ and } 2903040`
+- **`KB_PVSNP_DISC_35_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=10 (k=23)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 10, Ryser's subset formula reduces row-product multiplications from naive 10!*(10-1) = 32659200 down to (2^10 - 1)*(10-1) = 9207.
+  - **Formül / Sınır:** `9207 \text{ and } 32659200`
+- **`KB_PVSNP_DISC_15_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=5 (k=3)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 5, Ryser's subset formula reduces row-product multiplications from naive 5!*(5-1) = 480 down to (2^5 - 1)*(5-1) = 124.
+  - **Formül / Sınır:** `124 \text{ and } 480`
+- **`KB_PVSNP_DISC_127_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=7 (k=147)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 7, Ryser's subset formula reduces row-product multiplications from naive 7!*(7-1) = 30240 down to (2^7 - 1)*(7-1) = 762.
+  - **Formül / Sınır:** `762 \text{ and } 30240`
+- **`KB_PVSNP_DISC_166_DYNAMIC_SYNTHESIS`** — *Mignon-Ressayre Hessian Ambient Dimension & Quadratic DC Bound for n=7 (k=184)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 7x7 permanent perm_7, the Hessian matrix H(perm_7) has ambient dimension 49x49, yielding Mignon-Ressayre bound dc(perm_7) >= 49/2.
+  - **Formül / Sınır:** `(n^2, n^2/2, \lceil n^2/2\rceil)_{n=7} = (49,\ 49/2,\ 25)`
+- **`KB_PVSNP_DISC_39_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=11 (k=27)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 11, Ryser's subset formula reduces row-product multiplications from naive 11!*(11-1) = 399168000 down to (2^11 - 1)*(11-1) = 20470.
+  - **Formül / Sınır:** `20470 \text{ and } 399168000`
+- **`KB_PVSNP_DISC_43_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=12 (k=31)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 12, Ryser's subset formula reduces row-product multiplications from naive 12!*(12-1) = 5269017600 down to (2^12 - 1)*(12-1) = 45045.
+  - **Formül / Sınır:** `45045 \text{ and } 5269017600`
+- **`KB_PVSNP_DISC_117_DYNAMIC_SYNTHESIS`** — *Mignon-Ressayre Hessian Ambient Dimension & Quadratic DC Bound for n=4 (k=112)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 4x4 permanent perm_4, the Hessian matrix H(perm_4) has ambient dimension 16x16, yielding Mignon-Ressayre bound dc(perm_4) >= 8.
+  - **Formül / Sınır:** `(16,\ 8)`
+- **`KB_PVSNP_DISC_121_DYNAMIC_SYNTHESIS`** — *Mignon-Ressayre Hessian Ambient Dimension & Quadratic DC Bound for n=5 (k=120)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 5x5 permanent perm_5, the Hessian matrix H(perm_5) has ambient dimension 25x25, yielding Mignon-Ressayre bound dc(perm_5) >= 25/2.
+  - **Formül / Sınır:** `(25,\ \frac{25}{2},\ 13)`
+- **`KB_PVSNP_DISC_125_DYNAMIC_SYNTHESIS`** — *Mignon-Ressayre Hessian Ambient Dimension & Quadratic DC Bound for n=6 (k=128)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 6x6 permanent perm_6, the Hessian matrix H(perm_6) has ambient dimension 36x36, yielding Mignon-Ressayre bound dc(perm_6) >= 18.
+  - **Formül / Sınır:** `(36,\ 18)`
+- **`KB_PVSNP_DISC_132_DYNAMIC_SYNTHESIS`** — *Mignon-Ressayre Hessian Ambient Dimension & Quadratic DC Bound for n=5 (k=152)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 5x5 permanent perm_5, the Hessian matrix H(perm_5) has ambient dimension 25x25, yielding Mignon-Ressayre bound dc(perm_5) >= 25/2.
+  - **Formül / Sınır:** `(25,\ \frac{25}{2},\ 13)`
+- **`KB_PVSNP_DISC_143_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=5 (k=163)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 5, Ryser's subset formula reduces row-product multiplications from naive 5!*(5-1) = 480 down to (2^5 - 1)*(5-1) = 124.
+  - **Formül / Sınır:** `124 \text{ and } 480`
+- **`KB_PVSNP_DISC_148_DYNAMIC_SYNTHESIS`** — *Mignon-Ressayre Hessian Ambient Dimension & Quadratic DC Bound for n=3 (k=168)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 3x3 permanent perm_3, the Hessian matrix H(perm_3) has ambient dimension 9x9, yielding Mignon-Ressayre bound dc(perm_3) >= 9/2.
+  - **Formül / Sınır:** `(9,\ \frac{9}{2})`
+- **`KB_PVSNP_DISC_151_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=6 (k=171)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 6, Ryser's subset formula reduces row-product multiplications from naive 6!*(6-1) = 3600 down to (2^6 - 1)*(6-1) = 315.
+  - **Formül / Sınır:** `315 \text{ and } 3600`
+- **`KB_PVSNP_DISC_156_DYNAMIC_SYNTHESIS`** — *Mignon-Ressayre Hessian Ambient Dimension & Quadratic DC Bound for n=4 (k=176)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 4x4 permanent perm_4, the Hessian matrix H(perm_4) has ambient dimension 16x16, yielding Mignon-Ressayre bound dc(perm_4) >= 8.
+  - **Formül / Sınır:** `(16,\ 8)`
+- **`KB_PVSNP_DISC_159_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=7 (k=179)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 7, Ryser's subset formula reduces row-product multiplications from naive 7!*(7-1) = 30240 down to (2^7 - 1)*(7-1) = 762.
+  - **Formül / Sınır:** `762 \text{ and } 30240`
+- **`KB_PVSNP_DISC_135_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=8 (k=155)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 8, Ryser's subset formula reduces row-product multiplications from naive 8!*(8-1) = 282240 down to (2^8 - 1)*(8-1) = 1785.
+  - **Formül / Sınır:** `M_{\text{Ryser}}(8)=1785,\quad M_{\text{naive}}(8)=282240,\quad \frac{M_{\text{Ryser}}(8)}{M_{\text{naive}}(8)}=\frac{17}{2688}`
+- **`KB_PVSNP_DISC_175_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=7 (k=211)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 7, Ryser's subset formula reduces row-product multiplications from naive 7!*(7-1) = 30240 down to (2^7 - 1)*(7-1) = 762.
+  - **Formül / Sınır:** `762 \text{ and } 30240`
+- **`KB_PVSNP_DISC_183_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=8 (k=219)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 8, Ryser's subset formula reduces row-product multiplications from naive 8!*(8-1) = 282240 down to (2^8 - 1)*(8-1) = 1785.
+  - **Formül / Sınır:** `M_{\text{Ryser}}(8)=1785,\quad M_{\text{naive}}(8)=282240,\quad \frac{M_{\text{Ryser}}(8)}{M_{\text{naive}}(8)}=\frac{17}{2688}`
+- **`KB_PVSNP_DISC_113_DYNAMIC_SYNTHESIS`** — *Mignon-Ressayre Hessian Ambient Dimension & Quadratic DC Bound for n=3 (k=104)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 3x3 permanent perm_3, the Hessian matrix H(perm_3) has ambient dimension 9x9, yielding Mignon-Ressayre bound dc(perm_3) >= 9/2.
+  - **Formül / Sınır:** `(9,\ \frac{9}{2})`
+- **`KB_ANTHROPIC_2026_VPVNP_ALL_FIELDS_MAIN`** — *VP != VNP and VNP not subseteq Closure(VP) Over Every Field (Anthropic Lean 4.33.1 Preprint)* (Claude (Anthropic), 2026) [UNVERIFIED_INTAKE_NOTE | `LITERATURE_2026_DEEP_INTAKE`]
+  - **İfade:** Unreviewed AI preprint (Lean 4.33.1, 324 files, zero sorry): exists absolute c>0, forall char p (0 or prime), exists non-effective m_0 such that over every field of char p and m>=m_0, arithmetic and approximate Laurent-series circuits for HC_m (and PERM_m for p!=2) need > m^{c(log_2 m)^{1/3}} = 2^{c(log_2 m)^{4/3}} gates, yielding VP != VNP and VNP not subseteq \overline{VP} over every field (unverified by human mathematicians; does not settle P vs NP).
+  - **Formül / Sınır:** `Size_arith(HC_m), Size_approx(HC_m) > m^{c*(log_2 m)^{1/3}} = 2^{c*(log_2 m)^{4/3}} (all char p); same for PERM_m when char != 2 => VP != VNP, VNP not subseteq \overline{VP}`
+
+## PROOF_COMPLEXITY_SAT (26)
+
+- **`KB_PVSNP_COOK_RECKHOW_1979_PROOF_SYSTEMS`** — *The relative efficiency of propositional proof systems* (Stephen A. Cook, Robert A. Reckhow, 1979) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** A propositional proof system is a poly-time computable surjection f: {0,1}* -> TAUT; f is polynomially bounded if every tau in TAUT has pi with f(pi)=tau and |pi| <= poly(|tau|). Theorem: NP = coNP if and only if there exists a polynomially bounded propositional proof system.
+  - **Formül / Sınır:** `(exists f in FP with Range(f)=TAUT, poly-bounded) <=> NP = coNP`
+- **`KB_PVSNP_HAKEN_1985_RESOLUTION_PHP`** — *The intractability of resolution* (Armin Haken, 1985) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Every Resolution refutation of the propositional Pigeonhole Principle formula PHP_n^{n+1} (n+1 pigeons into n holes) requires size at least 2^{Omega(n)} clauses.
+  - **Formül / Sınır:** `S_Res(PHP_n^{n+1} |- bot) >= 2^{Omega(n)}`
+- **`KB_PVSNP_BEN_SASSON_WIGDERSON_2001_WIDTH_SIZE`** — *Short proofs are narrow--Resolution made simple* (Eli Ben-Sasson, Avi Wigderson, 2001) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** For any unsatisfiable CNF F over N variables with initial max width W(F): tree-like Resolution satisfies W(F |- bot) <= W(F) + log_2(S_T), and general DAG Resolution satisfies S(F |- bot) >= exp(Omega((W(F |- bot) - W(F))^2 / N)).
+  - **Formül / Sınır:** `S(F |- bot) >= exp(Omega((W(F |- bot) - W(F))^2 / N))`
+- **`KB_PVSNP_PUDLAK_1997_CUTTING_PLANES_INTERPOLATION`** — *Lower bounds for resolution and cutting plane proofs and monotone computations* (Pavel Pudlak, 1997) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Cutting Planes (CP) admits feasible interpolation via monotone real circuits of size O(S), proving exponential CP proof size lower bounds exp(Omega(n^epsilon)) for Clique-Coloring tautologies.
+  - **Formül / Sınır:** `S_CP(Clique_k \land Color_{k-1} |- bot) >= exp(Omega(n^epsilon)) via MonotoneRealCircuitSize <= O(S_CP)`
+- **`KB_PVSNP_CEI_1996_POLYNOMIAL_CALCULUS`** — *Using the Groebner basis algorithm to find proofs of unsatisfiability* (Matthew Clegg, Jeffery Edmonds, Russell Impagliazzo, 1996) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** In Polynomial Calculus (PC) over a field F modulo x_i^2 - x_i = 0, if an unsatisfiable polynomial system over n variables has a degree-d PC refutation, then a truncated Groebner basis algorithm finds it in n^{O(d)} time (paired with IPS-1999 size-degree tradeoff d <= O(sqrt(n log S)) + d_0).
+  - **Formül / Sınır:** `Time_Groebner(F |- 1) <= n^{O(d_{PC}(F |- 1))}`
+- **`KB_PVSNP_RAZBOROV_1998_PC_DEGREE_LOWER_BOUND`** — *Lower bounds for the polynomial calculus* (Alexander A. Razborov, 1998) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Over every field F, any Polynomial Calculus (PC) refutation of functional/onto PHP_n^{n+1} requires degree at least ceil(n/2) + 1 = Omega(n) (yielding 2^{Omega(n)} PC size lower bounds via IPS-1999).
+  - **Formül / Sınır:** `deg_{PC, F}(PHP_n^{n+1} |- 1) >= ceil(n/2) + 1 = Omega(n)`
+- **`KB_PVSNP_GRIGORIEV_2001_POSITIVSTELLENSATZ_PARITY`** — *Linear lower bound on degrees of Positivstellensatz calculus proofs for the parity* (Dima Grigoriev, 2001) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Any Positivstellensatz / Sum-of-Squares (SoS) refutation over R of Tseitin parity formulas on an n-vertex expander (or subset parity \sum x_i = m for non-integer m) requires degree Omega(n).
+  - **Formül / Sınır:** `deg_{SoS}(Tseitin(G_n) |- -1) = Omega(n)`
+- **`KB_PVSNP_SCHOENEBECK_2008_LASSERRE_KCSP`** — *Linear level Lasserre lower bounds for certain k-CSPs* (Grant Schoenebeck, 2008) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** For random k-XOR and k-SAT (k >= 3) on n variables with linear clause density m = Delta n, the Lasserre / SoS SDP relaxation has value 1 even at level Omega(n) w.h.p., proving Omega(n) SoS degree lower bounds.
+  - **Formül / Sınır:** `deg_{SoS/Lasserre}(Random-3XOR(n, m=Delta n) |- -1) = Omega(n) w.h.p.`
+- **`KB_PVSNP_GROCHOW_PITASSI_2018_IDEAL_PROOF_SYSTEM`** — *Circuit complexity, proof complexity, and polynomial identity testing: The ideal proof system* (Joshua A. Grochow, Toniann Pitassi, 2018) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Defines the algebraic Ideal Proof System (IPS): C(x,0,0)=0 and C(x,f(x),x^2-x)=1. Theorem: Over C (conditionally on GRH), any superpolynomial IPS proof size lower bound implies VP != VNP; furthermore, IPS p-simulates Extended Frege modulo PIT.
+  - **Formül / Sınır:** `(exists F in UNSAT: S_{IPS, C}(F |- 1) = n^{omega(1)}) => VP_C != VNP_C`
+- **`KB_PVSNP_DISC_08_RESOLUTION_WIDTH_SIZE_PIGEONHOLE_PHP3_4`** — *Exact CNF Structure and Resolution Width Profile of Pigeonhole Principle PHP_3^4* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** The Pigeonhole Principle CNF formula PHP_3^4 (4 pigeons, 3 holes) contains exactly N = 12 Boolean variables and 22 clauses (4 positive pigeon clauses of width 3 and 18 binary hole-collision clauses of width 2), having initial clause width W(PHP_3^4) = 3 and unsatisfiability certified down to the empty clause.
+  - **Formül / Sınır:** `(N,\,C,\,W(F)) = (12,\ 22,\ 3)`
+- **`KB_PVSNP_DISC_16_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_3^4 & Erdos-Rado Sunflower Threshold (k=4)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_3^4 has N = 12 variables, C = 22 clauses, and initial width W = 3; meanwhile the 3-petal Erdos-Rado threshold at l=3 is 49.
+  - **Formül / Sınır:** `12, 22, 49`
+- **`KB_PVSNP_DISC_24_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_5^6 & Erdos-Rado Sunflower Threshold (k=12)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_5^6 has N = 30 variables, C = 81 clauses, and initial width W = 5; meanwhile the 3-petal Erdos-Rado threshold at l=5 is 3841.
+  - **Formül / Sınır:** `30, 81, 3841`
+- **`KB_PVSNP_DISC_28_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_6^7 & Erdos-Rado Sunflower Threshold (k=16)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_6^7 has N = 42 variables, C = 133 clauses, and initial width W = 6; meanwhile the 3-petal Erdos-Rado threshold at l=6 is 46081.
+  - **Formül / Sınır:** `42, 133, 46081`
+- **`KB_PVSNP_DISC_32_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_7^8 & Erdos-Rado Sunflower Threshold (k=20)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_7^8 has N = 56 variables, C = 204 clauses, and initial width W = 7; meanwhile the 3-petal Erdos-Rado threshold at l=7 is 645121.
+  - **Formül / Sınır:** `56, 204, 645121`
+- **`KB_PVSNP_DISC_20_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_4^5 & Erdos-Rado Sunflower Threshold (k=8)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_4^5 has N = 20 variables, C = 45 clauses, and initial width W = 4; meanwhile the 3-petal Erdos-Rado threshold at l=4 is 385.
+  - **Formül / Sınır:** `20, 45, 385`
+- **`KB_PVSNP_DISC_128_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_5^6 & Erdos-Rado Sunflower Threshold (k=148)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_5^6 has N = 30 variables, C = 81 clauses, and initial width W = 5; meanwhile the 3-petal Erdos-Rado threshold at l=5 is 3841.
+  - **Formül / Sınır:** `30, 81, 3841`
+- **`KB_PVSNP_DISC_162_DYNAMIC_SYNTHESIS`** — *BSW Resolution Width-Size Scaling on PHP_5^6 (k=178)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For Pigeonhole CNF PHP_5^6 (30 variables, 81 clauses), every Resolution refutation requires width w >= 5.
+  - **Formül / Sınır:** `(N, C, W(F)) = (30,\ 81,\ 5)`
+- **`KB_PVSNP_DISC_36_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_8^9 & Erdos-Rado Sunflower Threshold (k=24)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_8^9 has N = 72 variables, C = 297 clauses, and initial width W = 8; meanwhile the 3-petal Erdos-Rado threshold at l=8 is 10321921.
+  - **Formül / Sınır:** `(72,\ 260,\ 10321920)`
+- **`KB_PVSNP_DISC_40_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_9^10 & Erdos-Rado Sunflower Threshold (k=28)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_9^10 has N = 90 variables, C = 415 clauses, and initial width W = 9; meanwhile the 3-petal Erdos-Rado threshold at l=9 is 185794561.
+  - **Formül / Sınır:** `(90,\ 415,\ 185794561)`
+- **`KB_PVSNP_DISC_168_DYNAMIC_SYNTHESIS`** — *BSW Resolution Width-Size Scaling on PHP_6^7 (k=186)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For Pigeonhole CNF PHP_6^7 (42 variables, 133 clauses), every Resolution refutation requires width w >= 6.
+  - **Formül / Sınır:** `(N,\,C,\,W(F),\,W(F\vdash\bot),\,\text{size exponent gap}) = (42,\,133,\,6,\,7,\,1/42)`
+- **`KB_PVSNP_DISC_144_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_3^4 & Erdos-Rado Sunflower Threshold (k=164)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_3^4 has N = 12 variables, C = 22 clauses, and initial width W = 3; meanwhile the 3-petal Erdos-Rado threshold at l=3 is 49.
+  - **Formül / Sınır:** `(N, C, W, T(3,3)) = (12, 22, 3, 49)`
+- **`KB_PVSNP_DISC_44_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_10^11 & Erdos-Rado Sunflower Threshold (k=32)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_10^11 has N = 110 variables, C = 561 clauses, and initial width W = 10; meanwhile the 3-petal Erdos-Rado threshold at l=10 is 3715891201.
+  - **Formül / Sınır:** `(110,\ 561,\ 3715891201)`
+- **`KB_PVSNP_DISC_136_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_6^7 & Erdos-Rado Sunflower Threshold (k=156)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_6^7 has N = 42 variables, C = 133 clauses, and initial width W = 6; meanwhile the 3-petal Erdos-Rado threshold at l=6 is 46081.
+  - **Formül / Sınır:** `(N, C, W, T(3,6)) = (42, 111, 7, 46081)`
+- **`KB_PVSNP_DISC_152_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_4^5 & Erdos-Rado Sunflower Threshold (k=172)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_4^5 has N = 20 variables, C = 45 clauses, and initial width W = 4; meanwhile the 3-petal Erdos-Rado threshold at l=4 is 385.
+  - **Formül / Sınır:** `(20,\ 45,\ 385)`
+- **`KB_PVSNP_DISC_160_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_5^6 & Erdos-Rado Sunflower Threshold (k=180)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_5^6 has N = 30 variables, C = 81 clauses, and initial width W = 5; meanwhile the 3-petal Erdos-Rado threshold at l=5 is 3841.
+  - **Formül / Sınır:** `(N, C, W, M(3,5), T(3,5)) = (30, 65, 6, 3840, 3841)`
+- **`KB_PVSNP_DISC_176_DYNAMIC_SYNTHESIS`** — *Pigeonhole CNF PHP_5^6 & Erdos-Rado Sunflower Threshold (k=212)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** PHP_5^6 has N = 30 variables, C = 81 clauses, and initial width W = 5; meanwhile the 3-petal Erdos-Rado threshold at l=5 is 3841.
+  - **Formül / Sınır:** `(N,\,C,\,T(3,5)) = (30,\,81,\,3841)`
+
+## BARRIERS_AND_MAGNIFICATION (37)
+
+- **`KB_PVSNP_BGS_RELATIVIZATION_1975`** — *Relativizations of the P =? NP Question (Relativization Barrier)* (Theodore Baker, John Gill, Robert Solovay, 1975) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** There exist recursive oracles A and B such that P^A = NP^A (= PSPACE with A = QBF) and P^B != NP^B (via L_B = {1^n : exists x in {0,1}^n with x in B}). Any proof technique that relativizes cannot settle P vs NP.
+  - **Formül / Sınır:** `exists A, B recursive: (P^A = NP^A) AND (P^B != NP^B)`
+- **`KB_PVSNP_RAZBOROV_RUDICH_NATURAL_PROOFS_1997`** — *Natural Proofs Barrier against Circuit Lower Bounds* (Alexander A. Razborov, Steven Rudich, 1997) [KNOWN_CONDITIONAL | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Assuming subexponentially hard PRFs exist in P/poly, no property C_n of Boolean functions that is simultaneously P/poly-constructive (in time 2^{O(n)} on truth tables) and 2^{-O(n)}-large can vanish on all P/poly circuits (and similarly for TC^0, NC^1).
+  - **Formül / Sınır:** `exists PRF in P/poly with 2^{n^eps} hardness => not exists P/poly-Natural property useful vs P/poly`
+- **`KB_PVSNP_AARONSON_WIGDERSON_ALGEBRIZATION_2009`** — *Algebrization: A New Barrier in Complexity Theory* (Scott Aaronson, Avi Wigderson, 2009) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Non-relativizing arithmetization proofs (IP=PSPACE, MIP=NEXP, MA_EXP not subseteq P/poly) algebrize relative to low-degree extensions (A, \tilde{A}), yet there exist (A, \tilde{A}) with NP^A subseteq P^{\tilde{A}} and (B, \tilde{B}) with NP^B not subseteq P^{\tilde{B}}, proving P vs NP and NP vs BPP require non-algebrizing methods.
+  - **Formül / Sınır:** `(forall (A, \tilde{A}): IP^A = PSPACE^{\tilde{A}}) AND (exists (A,\tilde{A}): NP^A subseteq P^{\tilde{A}}) AND (exists (B,\tilde{B}): NP^B not subseteq P^{\tilde{B}})`
+- **`KB_PVSNP_OLIVEIRA_SANTHANAM_MAGNIFICATION_2018`** — *Hardness Magnification for Natural Problems* (Igor Carboni Oliveira, Rahul Santhanam, 2018) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Proving barely superlinear circuit or formula lower bounds (e.g. SIZE[N^{1+eps}] or Formula[N^{2+eps}]) for sparse/gap natural problems in NP such as Gap-MCSP[s=N^delta] or MKtP unconditionally implies major separations (NP not subseteq P/poly or NP not subseteq NC^1).
+  - **Formül / Sınır:** `(Gap-MCSP[s=N^delta] not in SIZE[N^{1+eps}]) => (NP not subseteq P/poly or EXP not subseteq NC^1)`
+- **`KB_PVSNP_CHOPRS_LOCALITY_BARRIER_2020`** — *Beyond Natural Proofs: Hardness Magnification and the Locality Barrier* (Lijie Chen, Shuichi Hirahara, Igor C. Oliveira, Jan Pich, Ninad Rajgopal, Rahul Santhanam, 2020) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Every known hardness magnification theorem unconditionally places the target problem Q in local oracle circuit classes [q, l, 1]-C (nearly-linear C circuits augmented with q fan-in-l <= N^{o(1)} oracle gates). Hence lower-bound methods extending to [q, l, 1]-C (random restrictions, multi-switching, polynomial method) hit the locality barrier and cannot trigger magnification.
+  - **Formül / Sınır:** `Magnification(Q, C) => (Q in [q, l, 1]-C) => (LB_technique lifts to [q, l, 1]-C => cannot separate Q from C)`
+- **`KB_PVSNP_RAZBOROV_MONOTONE_CLIQUE_1985`** — *Superpolynomial Monotone Circuit Lower Bound for Clique (Method of Approximations)* (Alexander A. Razborov, 1985) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** For k = floor((1/4) log_2 n) (strengthened to k <= n^{1/4} by Alon-Boppana 1987), any monotone Boolean circuit ({AND, OR}, no NOT gates) computing CLIQUE(n, k) requires superpolynomial size n^{Omega(log n)} (exponential 2^{Omega((n/log n)^{1/3})} under Alon-Boppana).
+  - **Formül / Sınır:** `MonotoneSize(CLIQUE(n, k)) = n^{Omega(log n)} (Alon-Boppana: 2^{Omega((n/log n)^{1/3})})`
+- **`KB_PVSNP_TARDOS_MONOTONE_GAP_1988`** — *Exponential Gap Between Monotone and General (Non-Monotone) Circuit Complexity* (Eva Tardos, 1988) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** There exists a monotone Boolean function f_n in P (computable by poly-size general circuits with NOT gates) whose monotone circuit size is exponential: 2^{Omega(n^{1/6 - o(1)})}. Hence monotone circuit lower bounds never directly prove P != NP or NP not subseteq P/poly.
+  - **Formül / Sınır:** `exists monotone f in P subseteq P/poly: MonotoneSize(f) = 2^{Omega(n^c)} (c > 0)`
+- **`KB_PVSNP_DISC_03_KARCHMER_WIGDERSON_RAZBOROV_RANK_PARITY4`** — *Karchmer-Wigderson Adjacency Rank and Khrapchenko Formula Bound for PARITY_4* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For PARITY_4 on {0,1}^4, the 8x8 Hamming-1 Karchmer-Wigderson bipartite adjacency matrix M (M_{x,y}=1 iff d_H(x,y)=1 between even x and odd y) has |E| = 32 edges, exact rational rank rank_Q(M) = 5, and Khrapchenko De Morgan formula size lower bound L(PARITY_4) >= |E|^2 / (|X|*|Y|) = 16 (depth >= 4).
+  - **Formül / Sınır:** `\operatorname{rank}_{\mathbb Q}(M)=5,\qquad L_{\min}=\dfrac{|E|^2}{|X|\,|Y|}=16\ \ (\text{min depth }\log_2 16 = 4),\quad |E|=32`
+- **`KB_PVSNP_DISC_04_HUANG_HYPERCUBE_SIGNED_ADJACENCY_SPECTRUM`** — *Huang Signed Hypercube Adjacency Matrix A_4 Spectral Identity and Cauchy Interlacing* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 4-dimensional hypercube Q_4 (16 vertices), Hao Huang's recursive 16x16 signed adjacency matrix A_4 satisfies A_4^2 = 4*I_{16}, characteristic polynomial (lambda^2 - 4)^8, fourth-moment trace Tr(A_4^4) = 256, and Cauchy interlacing lower bound lambda_1(A_4[H]) >= 2 on every 9-vertex induced subgraph H.
+  - **Formül / Sınır:** `\operatorname{Tr}(A_4^4)=256,\qquad \lambda_1\big(A_4[H]\big)\ \ge\ 2\ \ (=\sqrt{4})`
+- **`KB_PVSNP_DISC_06_SUNFLOWER_ERDOS_RADO_EXACT_THRESHOLD`** — *Erdos-Rado Sunflower Threshold and Razborov Plucking Count for (p=3, l=3)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For set size l = 3 and p = 3 petals, the Erdos-Rado Sunflower threshold is M(3, 3) = l! * (p - 1)^l = 48 (so any family of 49 distinct 3-element sets contains a 3-petal sunflower), while for l = 4, p = 3 the canonical bound is l! * (p - 1)^l + 1 = 385.
+  - **Formül / Sınır:** `T(3,3) = 49 \quad\text{and}\quad T(4,3) = 385`
+- **`KB_PVSNP_ATTACK_02_ALGEBRAIC_IMMUNE_SYMMETRIC_DEGREE_MOD3_4`** — *Exact F_2 Algebraic Normal Form Degree and Weight of MOD3_4* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For MOD3_4(x_1, x_2, x_3, x_4) = 1 iff (x_1 + x_2 + x_3 + x_4) mod 3 == 0 on {0,1}^4, the exact Hamming weight is |MOD3_4^{-1}(1)| = 5 (odd), forcing the top monomial x_1*x_2*x_3*x_4 to appear in the F_2 Algebraic Normal Form and yielding exact F_2 degree deg_{F_2}(MOD3_4) = 4.
+  - **Formül / Sınır:** `\bigl|\mathrm{MOD3\_4}^{-1}(1)\bigr| = 5,\qquad \deg_{\mathbb F_2}(\mathrm{MOD3\_4}) = 4`
+- **`KB_PVSNP_ATTACK_03_COMMUNICATION_RANK_DISJOINTNESS_DISJ3`** — *Exact Communication Matrix Determinant, Rank, and Log-Rank Lower Bound for DISJ_3* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 3-bit Set Disjointness DISJ_3(x,y) = prod_{i=1}^3 (1 - x_i*y_i), the 8x8 communication matrix D_3 = [[1,1],[1,0]]^{tensor 3} satisfies det(D_3) = 1, full rank_Q(D_3) = 8, and deterministic communication lower bound CC(DISJ_3) >= ceil(log_2 rank(D_3)) = 3.
+  - **Formül / Sınır:** `\det(D_3)=1,\quad \operatorname{rank}_{\mathbb Q}(D_3)=8,\quad \mathrm{CC}_{\text{lower}}=\lceil\log_2 8\rceil=3`
+- **`KB_PVSNP_ATTACK_04_NATURAL_PROOFS_LARGENESS_VS_CIRCUIT_COUNT_N4`** — *Natural Proofs Largeness Threshold vs Bounded Boolean Circuit Counting for n=4* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 4 Boolean variables, the total space of Boolean functions has cardinality 2^{2^4} = 65536, and the Razborov-Rudich 2^{-n} largeness threshold requires a constructive circuit-hardness property to accept at least 2^{-4} * 65536 = 4096 functions.
+  - **Formül / Sınır:** `|\mathcal F_4|=65536,\quad 2^{-4}|\mathcal F_4|=4096,\quad N_{1\text{-gate}}=58\le128<4096`
+- **`KB_PVSNP_DISC_14_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_3 (k=2)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 3-bit Set Disjointness DISJ_3, the 8x8 communication matrix D_3 = [[1,1],[1,0]]^(tensor 3) has det(D_3) = 1, full rank_Q(D_3) = 8, and log-rank communication lower bound 3.
+  - **Formül / Sınır:** `\det(D_3)=1,\qquad \operatorname{rank}_{\mathbb Q}(D_3)=8`
+- **`KB_PVSNP_DISC_13_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_3 (k=1)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 3-dimensional hypercube Q_3 (8 vertices), Huang's recursive signed adjacency matrix A_3 satisfies A_3^2 = 3*I_8, fourth-moment trace Tr(A_3^4) = 72, and induced subgraph eigenvalue lower bound sqrt(3).
+  - **Formül / Sınır:** `\lambda_1(A_3)=\sqrt{3}\ \ (\text{mult. }4\text{ each of }\pm\sqrt3),\qquad \operatorname{Tr}(A_3^4)=72`
+- **`KB_PVSNP_DISC_18_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_4 (k=6)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 4-bit Set Disjointness DISJ_4, the 16x16 communication matrix D_4 = [[1,1],[1,0]]^(tensor 4) has det(D_4) = 1, full rank_Q(D_4) = 16, and log-rank communication lower bound 4.
+  - **Formül / Sınır:** `\det(D_4)=1,\qquad \operatorname{rank}_{\mathbb Q}(D_4)=16`
+- **`KB_PVSNP_DISC_21_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_5 (k=9)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 5-dimensional hypercube Q_5 (32 vertices), Huang's recursive signed adjacency matrix A_5 satisfies A_5^2 = 5*I_32, fourth-moment trace Tr(A_5^4) = 800, and induced subgraph eigenvalue lower bound sqrt(5).
+  - **Formül / Sınır:** `\ \lambda_{\max}\text{-magnitude bound}=\sqrt{5}\ \ (\text{each of }\pm\sqrt5\text{ with multiplicity }16),\qquad \operatorname{Tr}(A_5^4)=800\`
+- **`KB_PVSNP_DISC_22_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_5 (k=10)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 5-bit Set Disjointness DISJ_5, the 32x32 communication matrix D_5 = [[1,1],[1,0]]^(tensor 5) has det(D_5) = 1, full rank_Q(D_5) = 32, and log-rank communication lower bound 5.
+  - **Formül / Sınır:** `\det(D_5)=1,\qquad \operatorname{rank}_{\mathbb Q}(D_5)=32`
+- **`KB_PVSNP_DISC_23_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=7 (k=11)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 7, Ryser's subset formula reduces row-product multiplications from naive 7!*(7-1) = 30240 down to (2^7 - 1)*(7-1) = 762.
+  - **Formül / Sınır:** `\text{Ryser} = 762,\quad \text{Naive} = 30240`
+- **`KB_PVSNP_DISC_26_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_6 (k=14)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 6-bit Set Disjointness DISJ_6, the 64x64 communication matrix D_6 = [[1,1],[1,0]]^(tensor 6) has det(D_6) = 1, full rank_Q(D_6) = 64, and log-rank communication lower bound 6.
+  - **Formül / Sınır:** `\det(D_6)=1,\qquad \operatorname{rank}_{\mathbb Q}(D_6)=64`
+- **`KB_PVSNP_DISC_27_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=8 (k=15)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 8, Ryser's subset formula reduces row-product multiplications from naive 8!*(8-1) = 282240 down to (2^8 - 1)*(8-1) = 1785.
+  - **Formül / Sınır:** `M_{\text{Ryser}}(8) = 1785,\quad M_{\text{naive}}(8) = 282240`
+- **`KB_PVSNP_DISC_29_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_7 (k=17)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 7-dimensional hypercube Q_7 (128 vertices), Huang's recursive signed adjacency matrix A_7 satisfies A_7^2 = 7*I_128, fourth-moment trace Tr(A_7^4) = 6272, and induced subgraph eigenvalue lower bound sqrt(7).
+  - **Formül / Sınır:** `A_7^2=7\,I_{128},\quad \operatorname{spec}(A_7)=\{\pm\sqrt7\ \text{(mult. }64\text{ each)}\},\quad \lambda\text{-bound}=\sqrt7,\quad \operatorname{Tr}(A_7^4)=6272`
+- **`KB_PVSNP_DISC_42_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_10 (k=30)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 10-bit Set Disjointness DISJ_10, the 1024x1024 communication matrix D_10 = [[1,1],[1,0]]^(tensor 10) has det(D_10) = 1, full rank_Q(D_10) = 1024, and log-rank communication lower bound 10.
+  - **Formül / Sınır:** `\det(D_{10})=1,\qquad \operatorname{rank}_{\mathbb Q}(D_{10})=1024`
+- **`KB_PVSNP_DISC_46_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_11 (k=34)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 11-bit Set Disjointness DISJ_11, the 2048x2048 communication matrix D_11 = [[1,1],[1,0]]^(tensor 11) has det(D_11) = 1, full rank_Q(D_11) = 2048, and log-rank communication lower bound 11.
+  - **Formül / Sınır:** `\det(D_{11})=1,\qquad \operatorname{rank}_{\mathbb Q}(D_{11})=2^{11}=2048\quad(\Rightarrow \mathrm{CC}(\mathrm{DISJ}_{11})\ge 11)`
+- **`KB_PVSNP_DISC_38_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_9 (k=26)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 9-bit Set Disjointness DISJ_9, the 512x512 communication matrix D_9 = [[1,1],[1,0]]^(tensor 9) has det(D_9) = 1, full rank_Q(D_9) = 512, and log-rank communication lower bound 9.
+  - **Formül / Sınır:** `\det(D_9)=1,\qquad \operatorname{rank}_{\mathbb Q}(D_9)=512`
+- **`KB_PVSNP_DISC_45_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_11 (k=33)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 11-dimensional hypercube Q_11 (2048 vertices), Huang's recursive signed adjacency matrix A_11 satisfies A_11^2 = 11*I_2048, fourth-moment trace Tr(A_11^4) = 247808, and induced subgraph eigenvalue lower bound sqrt(11).
+  - **Formül / Sınır:** `\lambda_{\max}\text{-magnitude}=\sqrt{11}\ \ (\text{each of }\pm\sqrt{11}\text{ with multiplicity }1024),\qquad \operatorname{Tr}(A_{11}^4)=11^2\cdot 2^{11}=247808`
+- **`KB_PVSNP_DISC_49_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_12 (k=37)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 12-dimensional hypercube Q_12 (4096 vertices), Huang's recursive signed adjacency matrix A_12 satisfies A_12^2 = 12*I_4096, fourth-moment trace Tr(A_12^4) = 589824, and induced subgraph eigenvalue lower bound sqrt(12).
+  - **Formül / Sınır:** `\lambda\text{-bound}=\sqrt{12}=2\sqrt{3},\qquad \operatorname{Tr}(A_{12}^4)=589824`
+- **`KB_PVSNP_DISC_54_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_13 (k=42)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 13-bit Set Disjointness DISJ_13, the 8192x8192 communication matrix D_13 = [[1,1],[1,0]]^(tensor 13) has det(D_13) = 1, full rank_Q(D_13) = 8192, and log-rank communication lower bound 13.
+  - **Formül / Sınır:** `\det(D_{13})=1,\qquad \operatorname{rank}_{\mathbb Q}(D_{13})=8192\quad\left(\text{so }\left\lceil\log_2\operatorname{rank}_{\mathbb Q}(D_{13})\right\rceil=13\right)`
+- **`KB_PVSNP_DISC_66_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_16 (k=54)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 16-bit Set Disjointness DISJ_16, the 65536x65536 communication matrix D_16 = [[1,1],[1,0]]^(tensor 16) has det(D_16) = 1, full rank_Q(D_16) = 65536, and log-rank communication lower bound 16.
+  - **Formül / Sınır:** `\det{}_{\mathbb Q}(D_{16})=1,\qquad \operatorname{rank}_{\mathbb Q}(D_{16})=2^{16}=65536`
+- **`KB_PVSNP_DISC_67_DYNAMIC_SYNTHESIS`** — *Ryser Inclusion-Exclusion Multiplication Compression for n=18 (k=55)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For n = 18, Ryser's subset formula reduces row-product multiplications from naive 18!*(18-1) = 108840352997376000 down to (2^18 - 1)*(18-1) = 4456431.
+  - **Formül / Sınır:** `\text{Ryser}=4456431,\quad \text{Naive}=108840352997376000`
+- **`KB_PVSNP_DISC_70_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_17 (k=58)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 17-bit Set Disjointness DISJ_17, the 131072x131072 communication matrix D_17 = [[1,1],[1,0]]^(tensor 17) has det(D_17) = 1, full rank_Q(D_17) = 131072, and log-rank communication lower bound 17.
+  - **Formül / Sınır:** `\det{}_{\mathbb Q}(D_{17})=1,\qquad \operatorname{rank}_{\mathbb Q}(D_{17})=2^{17}=131072`
+- **`KB_PVSNP_DISC_73_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_18 (k=61)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 18-dimensional hypercube Q_18 (262144 vertices), Huang's recursive signed adjacency matrix A_18 satisfies A_18^2 = 18*I_262144, fourth-moment trace Tr(A_18^4) = 84934656, and induced subgraph eigenvalue lower bound sqrt(18).
+  - **Formül / Sınır:** `\ \lambda\text{-magnitude bound}=\sqrt{18}=3\sqrt{2}\ (\text{each of }\pm\sqrt{18}\text{ with multiplicity }2^{17}=131072),\qquad \operatorname{Tr}(A_{18}^4)=18^2\cdot 2^{18}=84934656\`
+- **`KB_PVSNP_DISC_74_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_18 (k=62)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 18-bit Set Disjointness DISJ_18, the 262144x262144 communication matrix D_18 = [[1,1],[1,0]]^(tensor 18) has det(D_18) = 1, full rank_Q(D_18) = 262144, and log-rank communication lower bound 18.
+  - **Formül / Sınır:** `\det(D_{18})=1,\quad \operatorname{rank}_{\mathbb Q}(D_{18})=2^{18}=262144`
+- **`KB_PVSNP_DISC_25_DYNAMIC_SYNTHESIS`** — *Huang Signed Hypercube Spectral Identity on Q_6 (k=13)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For the 6-dimensional hypercube Q_6 (64 vertices), Huang's recursive signed adjacency matrix A_6 satisfies A_6^2 = 6*I_64, fourth-moment trace Tr(A_6^4) = 2304, and induced subgraph eigenvalue lower bound sqrt(6).
+  - **Formül / Sınır:** `\ \lambda\text{-magnitude bound}=\sqrt{6}\ \ (\pm\sqrt6\ \text{each of mult. }32),\qquad A_6^2=6\,I_{64},\qquad \operatorname{Tr}(A_6^4)=2304\`
+- **`KB_PVSNP_DISC_34_DYNAMIC_SYNTHESIS`** — *Communication Matrix Rank & Determinant for DISJ_8 (k=22)* (REINMANN Autonomous P vs NP Run, 2026) [UNVERIFIED_INTAKE_NOTE | `SOAK_ORACLE_DISCOVERY`]
+  - **İfade:** For 8-bit Set Disjointness DISJ_8, the 256x256 communication matrix D_8 = [[1,1],[1,0]]^(tensor 8) has det(D_8) = 1, full rank_Q(D_8) = 256, and log-rank communication lower bound 8.
+  - **Formül / Sınır:** `\det(D_8)=1,\qquad \operatorname{rank}_{\mathbb{Q}}(D_8)=256`
+- **`KB_ANTHROPIC_2026_SPECTRAL_CAT0_DICHOTOMY`** — *Spectral Points, Crossing-Wires Meixner Identity, CAT(0) Price Spaces, and Flat-vs-Contracting Dichotomy* (Claude (Anthropic), 2026) [UNVERIFIED_INTAKE_NOTE | `LITERATURE_2026_DEEP_INTAKE`]
+  - **İfade:** Generalized Strassen spectral points phi on V-tensors induce wire pseudometrics d_phi(u,v) in [0,1] (prices) satisfying the Bruhat-Tits CN inequality |zm|^2 <= (|zx|^2+|zv|^2)/2 - D^2, embedding every price into a complete CAT(0) space. On Mat_mu(F_2), every field obeys either the Contracting hypothesis (exists mu>=2, s<sqrt(mu): D(mu)<=s*D(1) for all prices) or the Flat hypothesis (every finite subset of every R^d is a price).
+  - **Formül / Sınır:** `phi(<q>_{uv}) = q^{d_phi(u,v)}; |zm|^2 <= (|zx|^2+|zv|^2)/2 - D^2 (CAT(0)); D(mu) <= sqrt(mu)*D(1) => Contracting (s<sqrt(mu)) OR Flat (all finite R^d are prices)`
+- **`KB_ANTHROPIC_2026_BOOLEAN_IDEAL_OBSTRUCTION`** — *Boolean Ideal Obstruction <x_i^2 - x_i>: Exact Boundary Between VP != VNP Over F_2 and Boolean Circuits (P vs NP)* (Claude (Anthropic), 2026) [UNVERIFIED_INTAKE_NOTE | `LITERATURE_2026_DEEP_INTAKE`]
+  - **İfade:** Section 2.5 obstruction: a Boolean circuit for HC_m over F_2 computes g = HC_m + sum_i (x_i^2 - x_i) h_i modulo the Boolean vanishing ideal I_{0,1} = <x_i^2 - x_i>. While clause-sum substitutions (P-steps: cor_clauses_hc) map {0,1}->{0,1}, both circuit-inspection steps (C-steps: lem_balanced set-multilinear part and lem_lowdeg low-degree homogeneous part) are obstructed by I_{0,1}, separating algebraic VP!=VNP from P!=NP.
+  - **Formül / Sınır:** `g(x) = HC_m(x) + sum_i (x_i^2 - x_i)*h_i(x) == HC_m(x) on {0,1}^n, while set-multilinear(g) and low-deg(g) vary freely mod <x_i^2 - x_i>`
+
+## DERANDOMIZATION_PRG (3)
+
+- **`KB_PVSNP_NISAN_WIGDERSON_PRG_1994`** — *Nisan-Wigderson Hardness-vs-Randomness Pseudorandom Generator* (Noam Nisan, Avi Wigderson, 1994) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Using an (s, eps)-average-case hard function f and a combinatorial (n, d)-design S_1,...,S_m subset [ell], the NW-PRG maps O(n^2/d) bits to m <= 2^{Omega(d)} bits fooling size-s' circuits. Average-case 2^{Omega(n)} circuit hardness in E implies P = BPP.
+  - **Formül / Sınır:** `AvgHardness(f in E, 2^{Omega(n)}) => PRG {0,1}^{O(log m)} -> {0,1}^m => P = BPP`
+- **`KB_PVSNP_IMPAGLIAZZO_WIGDERSON_DERANDOMIZATION_1997`** — *P = BPP Assuming E Requires Exponential-Size Circuits (Worst-Case to Average-Case Amplification)* (Russell Impagliazzo, Avi Wigderson, 1997) [KNOWN_CONDITIONAL | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** If E = DTIME(2^{O(n)}) contains a language requiring worst-case Boolean circuits of size 2^{Omega(n)}, then P = BPP (and PromiseP = PromiseBPP).
+  - **Formül / Sınır:** `(exists L in E: CircuitSize(L_n) = 2^{Omega(n)}) => P = BPP`
+- **`KB_PVSNP_KABANETS_IMPAGLIAZZO_PIT_2004`** — *Derandomizing Polynomial Identity Testing (PIT) Requires Circuit Lower Bounds* (Valentine Kabanets, Russell Impagliazzo, 2004) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** If Polynomial Identity Testing (PIT) is in P (or NSUBEXP), then either NEXP not subseteq P/poly OR Perm_n is not in AlgP/poly. Unconditionally, (NEXP not subseteq P/poly) OR (Perm not in AlgP/poly).
+  - **Formül / Sınır:** `(PIT in NSUBEXP, in particular PIT in P) => (NEXP not subseteq P/poly) OR (Perm not in AlgP/poly)`
+
+## TFNP_AND_NP_STRUCTURE (5)
+
+- **`KB_PVSNP_LADNER_NP_INTERMEDIATE_1975`** — *Ladner's Theorem: Existence of NP-Intermediate Problems Assuming P != NP* (Richard E. Ladner, 1975) [KNOWN_CONDITIONAL | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** If P != NP, then there exists L in NP \ P that is not NP-complete (under <=_m^p and <=_T^p reductions), proving the reducibility structure of NP is dense.
+  - **Formül / Sınır:** `(P != NP) => exists L in NP: (L not in P) AND not(SAT <=_m^p L)`
+- **`KB_PVSNP_MAHANEY_SPARSE_NP_COMPLETE_1982`** — *Mahaney's Theorem: No Sparse NP-Complete Sets Unless P = NP* (Stephen R. Mahaney, 1982) [KNOWN_CONDITIONAL | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** If there exists a sparse NP-hard language S (|S intersect {0,1}^{<= n}| <= p(n)) under polynomial-time many-one reductions (SAT <=_m^p S), then P = NP.
+  - **Formül / Sınır:** `(exists S sparse: SAT <=_m^p S) => P = NP`
+- **`KB_PVSNP_MEGIDDO_PAPADIMITRIOU_TFNP_1991`** — *TFNP: Total NP Search Problems and Unlikely NP-Hardness* (Nimrod Megiddo, Christos H. Papadimitriou, 1991) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** TFNP is the semantic class of total polynomial-time checkable NP search problems. No TFNP problem can be NP-hard under Cook (<=_T^p) reductions unless NP = coNP.
+  - **Formül / Sınır:** `(exists R in TFNP: SAT <=_T^p R) => NP = coNP`
+- **`KB_PVSNP_DGP_NASH_PPAD_2009`** — *PPAD-Completeness of Computing a Nash Equilibrium* (Constantinos Daskalakis, Paul W. Goldberg, Christos H. Papadimitriou, 2009) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Computing an approximate (or exact) Nash equilibrium in >= 3-player normal-form games (and 2-player via Chen-Deng-Teng 2009) is PPAD-complete (in TFNP), so NASH in FP iff FP = PPAD.
+  - **Formül / Sınır:** `NASH-EQUILIBRIUM is PPAD-complete => (NASH in FP <=> PPAD = FP)`
+- **`KB_PVSNP_FGHS_CLS_GRADIENT_DESCENT_2021`** — *The Complexity of Gradient Descent: CLS = PPAD intersect PLS* (John Fearnley, Paul W. Goldberg, Alexandros Hollender, Rahul Savani, 2021) [KNOWN_THEOREM | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** CLS = PPAD intersect PLS, proving finding an approximate Karush-Kuhn-Tucker (KKT) point of gradient descent on bounded domains [0,1]^n is complete for PPAD intersect PLS.
+  - **Formül / Sınır:** `CLS = PPAD intersect PLS; KKT-POINT is (PPAD intersect PLS)-complete`
+
+## FINE_GRAINED_ETH_SETH (2)
+
+- **`KB_PVSNP_IMPAGLIAZZO_PATURI_ZANE_2001_ETH_SETH_SPARSIFICATION`** — *On the complexity of k-SAT & Which problems have strongly exponential complexity?* (Russell Impagliazzo, Ramamohan Paturi, Francis Zane, 2001) [KNOWN_CONDITIONAL | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** Defines ETH (s_3 > 0, no 2^{o(n)} 3-SAT algorithm) and SETH (lim_{k->inf} s_k = 1). Sparsification Lemma: any k-CNF F transforms in 2^{eps n} poly(|F|) time into a disjunction of <= 2^{eps n} k-CNFs each with <= c(k,eps) n clauses, making sparse 3-SAT, k-Coloring, and Vertex Cover SERF-complete for SNP.
+  - **Formül / Sınır:** `ETH: s_3 > 0; SETH: lim_{k->inf} s_k = 1; F equiv \bigvee_{i<=2^{eps n}} F_i with |F_i| <= c(k,eps) n`
+- **`KB_PVSNP_WILLIAMS_2005_ORTHOGONAL_VECTORS_SETH`** — *A new algorithm for optimal 2-constraint satisfaction and its implications* (Ryan Williams, 2005) [KNOWN_CONDITIONAL | `CANONICAL_FLASH_CORPUS`]
+  - **İfade:** If Orthogonal Vectors (OV) on N vectors in {0,1}^d with d = O(log N) can be solved in O(N^{2 - delta}) time for some delta > 0, then k-SAT can be solved in O(2^{(1 - delta/2)n} poly(m)) time for all k, refuting SETH.
+  - **Formül / Sınır:** `(Time_{OV}(N, d=O(log N)) = O(N^{2-delta})) => not SETH`

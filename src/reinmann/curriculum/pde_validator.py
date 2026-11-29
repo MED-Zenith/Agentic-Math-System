@@ -20,13 +20,28 @@ def validate_pde_convention(text: str, convention_id: str) -> dict[str, Any]:
     if not text:
         return {"valid": True, "detected_pde": None, "reason": "No text provided"}
 
+    # Delegate complexity conventions to complexity_barrier_validator if applicable
+    from reinmann.curriculum.complexity_barrier_validator import (
+        COMPLEXITY_CONVENTION_IDS,
+        validate_complexity_barrier_convention,
+    )
+    if convention_id in COMPLEXITY_CONVENTION_IDS or convention_id.startswith("PVSNP_"):
+        return validate_complexity_barrier_convention(text, convention_id)
+
     # If the convention is not a PDE convention, pass trivially
     if convention_id not in ("RODGERS_TAO_UNIT_PDE", "POLYMATH15_UNIT_PDE", "DE_BRUIJN_NEWMAN_QUARTER_PDE"):
         return {"valid": True, "detected_pde": None, "reason": "Non-PDE convention"}
 
     # Check for backward heat equation sign error: partial_t H = partial_zz H (without negative sign)
-    has_positive_sign_bug = bool(re.search(r"partial_t\s*H(?:_t)?\s*=\s*(?:\+)?\s*(?:partial_zz|partial_xx|H'')", text, re.IGNORECASE))
-    if has_positive_sign_bug and not re.search(r"partial_t\s*H(?:_t)?\s*=\s*-\s*(?:partial_zz|partial_xx|1/4|0\.25)", text, re.IGNORECASE):
+    quarter_tok = r"(?:1/4|0\.25|¼|\\[dt]?frac\s*\{\s*1\s*\}\s*\{\s*4\s*\}|\\[dt]?frac14)"
+    has_positive_sign_bug = bool(
+        re.search(r"\\?partial_t\s*H(?:_t)?\s*=\s*(?:\+)?\s*(?:\\?partial_\{?(?:zz|xx)\}?|H'')", text, re.IGNORECASE)
+    )
+    if has_positive_sign_bug and not re.search(
+        rf"\\?partial_t\s*H(?:_t)?\s*=\s*-\s*(?:\\?partial_\{{?(?:zz|xx)\}}?|{quarter_tok})",
+        text,
+        re.IGNORECASE,
+    ):
         return {
             "valid": False,
             "detected_pde": "partial_t H = +partial_zz H",
@@ -34,8 +49,10 @@ def validate_pde_convention(text: str, convention_id: str) -> dict[str, Any]:
         }
 
     # Check Quarter vs Unit mismatch
-    has_quarter_factor = bool(re.search(r"(?:1/4|0\.25|¼)\s*(?:partial_|H''|\\partial)", text, re.IGNORECASE) or
-                             re.search(r"partial_t.*1/4", text, re.IGNORECASE))
+    has_quarter_factor = bool(
+        re.search(rf"{quarter_tok}\s*(?:partial_|H''|\\partial)", text, re.IGNORECASE)
+        or re.search(rf"\\?partial_t.*{quarter_tok}", text, re.IGNORECASE)
+    )
 
     if convention_id in ("RODGERS_TAO_UNIT_PDE", "POLYMATH15_UNIT_PDE"):
         # Unit PDE should NOT declare Quarter PDE as its own governing PDE unless doing a conversion

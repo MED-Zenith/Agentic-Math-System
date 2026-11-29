@@ -125,7 +125,7 @@ class Experimentalist(Agent):
         causation_id: str | None = None
         if isinstance(caller, BusEvent):
             req_ev = caller
-            causation_id = req_ev.event_id
+            causation_id = getattr(req_ev, "event_id", None) or getattr(req_ev, "id", None)
             pl = req_ev.payload or {}
             caller_role = str(pl.get("caller") or req_ev.emitter)
             task_type = str(pl.get("task_type", task_type))
@@ -295,6 +295,74 @@ class Experimentalist(Agent):
                     f"tam sertifikalı={strip['fully_certified']}; kritik doğruda işaret değişimi "
                     f"braketi: {scan['bracket_count']}; çapraz kontrol tutarlı="
                     f"{inventory['cross_check']['consistent']}."
+                ),
+            }
+
+        elif task_type == "certified_circuit_analysis":
+            from dataclasses import asdict as _asdict
+            from ...verify.p_vs_np_oracle import get_p_vs_np_oracle
+
+            ora = get_p_vs_np_oracle()
+            func_spec = params.get("func_spec", params.get("func", "PARITY"))
+            n_vars = int(params.get("n_vars", 4))
+            bf_cert = ora.analyze_boolean_function(func_spec, n_vars=n_vars)
+            kw_cert = ora.certify_karchmer_wigderson_bound(func_spec, n_vars=n_vars)
+            return {
+                "kind": "CERTIFIED_CIRCUIT_ANALYSIS",
+                "boolean_analysis": _asdict(bf_cert),
+                "kw_communication": _asdict(kw_cert),
+                "parseval_residual": bf_cert.parseval_residual,
+                "huang_inequality_holds": bf_cert.huang_inequality_holds,
+                "artifact_hash": bf_cert.artifact_hash,
+                "summary": (
+                    f"{bf_cert.func_name} devre analizi: deg_R={bf_cert.deg_real}, deg_F2={bf_cert.deg_f2}, "
+                    f"deg_F3={bf_cert.deg_f3}, s={bf_cert.sensitivity}, I={bf_cert.total_influence}, "
+                    f"KW_rank={kw_cert.rank_rational}, Khrapchenko>={kw_cert.khrapchenko_formula_bound}."
+                ),
+            }
+
+        elif task_type == "certified_sat_resolution":
+            from dataclasses import asdict as _asdict
+            from ...verify.p_vs_np_oracle import get_p_vs_np_oracle
+
+            ora = get_p_vs_np_oracle()
+            instance_spec = params.get("instance", params.get("clauses", "PHP_2_3"))
+            n_vars = int(params.get("n_vars", 0))
+            sat_cert = ora.certify_sat_and_resolution(instance_spec, n_vars=n_vars)
+            return {
+                "kind": "CERTIFIED_SAT_RESOLUTION",
+                "resolution": _asdict(sat_cert),
+                "is_satisfiable": sat_cert.is_satisfiable,
+                "resolution_refuted": sat_cert.resolution_refuted,
+                "artifact_hash": sat_cert.artifact_hash,
+                "summary": (
+                    f"{sat_cert.instance_name} ({sat_cert.n_vars} degisken, {sat_cert.num_clauses} cumlecik): "
+                    + (
+                        "SAT dogrulandi (0 ihlal)"
+                        if sat_cert.is_satisfiable
+                        else f"UNSAT Resolution ile {sat_cert.refutation_steps_count} adimda curutuldu (genislik={sat_cert.refutation_max_width})"
+                    )
+                ),
+            }
+
+        elif task_type == "certified_permanent_hessian":
+            from dataclasses import asdict as _asdict
+            from ...verify.p_vs_np_oracle import get_p_vs_np_oracle
+
+            ora = get_p_vs_np_oracle()
+            dim = int(params.get("dim", params.get("n", 3)))
+            matrix = params.get("matrix")
+            perm_cert = ora.certify_permanent_vs_determinant_hessian(n=dim, matrix=matrix)
+            return {
+                "kind": "CERTIFIED_PERMANENT_HESSIAN",
+                "permanent_hessian": _asdict(perm_cert),
+                "hessian_rank": perm_cert.hessian_rank,
+                "tangent_hessian_rank": perm_cert.tangent_hessian_rank,
+                "artifact_hash": perm_cert.artifact_hash,
+                "summary": (
+                    f"n={dim} Mignon-Ressayre Hessian: perm(A)={perm_cert.permanent_at_witness}, "
+                    f"det(A)={perm_cert.determinant_at_witness}, rank(H)={perm_cert.hessian_rank}, "
+                    f"tangent_rank={perm_cert.tangent_hessian_rank}."
                 ),
             }
 

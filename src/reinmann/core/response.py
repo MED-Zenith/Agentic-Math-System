@@ -26,7 +26,10 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-__all__ = ["ParseStatus", "Extracted", "extract", "strip_think", "strip_fence"]
+__all__ = [
+    "ParseStatus", "Extracted", "extract", "strip_think", "strip_fence",
+    "split_think", "merge_reasoning",
+]
 
 
 class ParseStatus(str, Enum):
@@ -43,8 +46,83 @@ class ParseStatus(str, Enum):
 
 # --- kirletici kalipleri -----------------------------------------------------
 _THINK_FULL = re.compile(r"<think>.*?</think>", re.S | re.I)
+_THINK_INNER = re.compile(r"<think>(.*?)</think>", re.S | re.I)
 _THINK_OPEN = re.compile(r"<think>", re.I)
-_FENCE = re.compile(r"```(?:json|JSON)?\s*(.*?)\s*```", re.S)
+_FENCE = re.compile(r"```(?:json|JSON)\s*(.*?)\s*```", re.S)
+_WHOLE_FENCE = re.compile(r"^\s*```([A-Za-z0-9_-]*)[ \t]*\n(.*?)\n?[ \t]*```\s*$", re.S)
+
+
+def split_think(text: str) -> tuple[str, str, bool]:
+    """<think> bloklarini AYIRIR ve düşünmeyi KAYBETMEZ.
+
+    Doner: (thinking, govde, etiket_var_mi)
+
+    NEDEN AYRI BIR FONKSIYON
+      Deep-thinking modelleri (z-ai/glm-5.3 vb.) ic dusunmeyi son cevaptan
+      AYRI bir alanda dondurur (bkz. merge_reasoning). Önceden bu metin
+      ya tamamen atiliyordu (20 dakikalik dusunme cop oluyordu) ya da
+      govdeye yapistirilip JSON ayristirmasini bozuyordu. Artik dusunme
+      AYRI ALANDA korunur ve govdeden KIRPILIR.
+
+    IKI DURUM VAR:
+      1. Tam etiket cifti  -> aradaki her sey thinking'e toplanir
+      2. Kapanmamis etiket -> son etiketten sonrasi hem thinking hem govde
+
+    DIZI DISI BIR KORUMA: govde tarafi tam eski strip_think ile aynidir.
+    """
+    if not text:
+        return "", text or "", False
+
+    inner = _THINK_INNER.findall(text)
+    if inner:
+        body = _THINK_FULL.sub("", text)
+        return "\n\n".join(part.strip() for part in inner if part.strip()), body, True
+
+    if _THINK_OPEN.search(text):
+        # Kapanmamis etiket: son etiketten sonrasi (kirpilmis cikti)
+        i = text.rfind("<think>")
+        body = text[i:]
+        # etiketten sonraki ilk satiri atla
+        j = body.find(">")
+        body = body[j + 1:] if j >= 0 else ""
+        body = body.lstrip()
+        return body, body, True
+
+    return "", text, False
+
+
+def merge_reasoning(content: str, reasoning: str) -> str:
+    """API'nin AYRI dondurdugu ic dusunme + sonucu TEK ham metinde birlestirir.
+
+    Gerekce (HARD_DBN 2026-10-15): NVIDIA NIM ve OpenAI-uyumlu sunucular
+    derin-dusunen modellerde yaniti iki alanda boler:
+        choices[0].message.reasoning_content (veya .reasoning) -> IC DUNSEME
+        choices[0].message.content                           -> SON CEVAP
+    Saglayici yalnizca `content` okudugu icin 1378 sn'lik gercek dusunme
+    TAMAMEN COPE gidiyordu. Bu birlestirme kanit zincirini (thinking) ve
+    nihai metni (content) TEK ham dizide tasir; ayristirma katmani ikisini
+    yeniden ayirir (bkz. split_think).
+
+    KURALLAR
+      - reasoning bos ise girdi DEGISTIRILMEZ.
+      - content bos ise yalnizca dusunme dondurulur.
+      - content zaten <think> iceriyorsa ve reasoning ICINDE ZATEN VARSA
+        ekleme YAPILMAZ (ayni metin iki kez yazilmaz).
+      - content zaten <think> iceriyorsa ama reasoning AYRI bir metinse
+        ONUNCA ayri bir blok olarak yazilir. Gerekce: model bazen yanitini
+        <think>...</think> icinde, bazen de reasoning_content alaninda
+        getirir; ikisinden birini DUSURMEK ic dusunmeyi COPE atmak demektir
+        (HARD_DBN 20261015'te olan da buydu).
+    """
+    c = (content or "").strip()
+    r = (reasoning or "").strip()
+    if not r:
+        return c
+    if not c:
+        return f"<think>\n{r}\n</think>"
+    if _THINK_OPEN.search(c):
+        return c if r in c else f"<think>\n{r}\n</think>\n\n{c}"
+    return f"<think>\n{r}\n</think>\n\n{c}"
 
 
 def strip_think(text: str) -> tuple[str, bool]:
@@ -62,33 +140,24 @@ def strip_think(text: str) -> tuple[str, bool]:
 
     DIZI DISI BIR KORUMA: JSON'nun icinde geçen bir <think> dizgesi
     (orn. bir ipucu metninde) yanlis soyulmez — cift tirnak icindeyse korunur.
+
+    NOT: dusunme metnini KAYBETMEK isteyenler split_think() kullanmalidir;
+    bu fonksiyon geri uyum icin govdeyi dondurur.
     """
-    if not text:
-        return text, False
-
-    full = _THINK_FULL.findall(text)
-    if full:
-        body = _THINK_FULL.sub("", text)
-        return body, True
-
-    if _THINK_OPEN.search(text):
-        # Kapanmamis etiket: son etiketten sonrasi
-        i = text.rfind("<think>")
-        if i >= 0:
-            body = text[i:]
-            # etiketten sonraki ilk satiri atla
-            j = body.find(">")
-            body = body[j + 1:] if j >= 0 else ""
-            return body.lstrip(), True
-
-    return text, False
+    _, body, had_think = split_think(text)
+    return body, had_think
 
 
 def strip_fence(text: str) -> tuple[str, bool]:
-    """```json ... ``` sarmalini soyer."""
+    """```json ... ``` sarmalini soyer; duz metin icindeki ```python ... ``` bloklarina dokunmaz."""
     m = _FENCE.search(text)
     if m:
         return m.group(1), True
+    m_whole = _WHOLE_FENCE.match(text)
+    if m_whole:
+        lang = (m_whole.group(1) or "").strip().lower()
+        if lang not in ("python", "py"):
+            return m_whole.group(2), True
     return text, False
 
 
@@ -185,10 +254,41 @@ class Extracted:
     cleaned: str = ""
     error: str | None = None
     notes: list[str] = field(default_factory=list)
+    # Ic dusunme (<think>...</think>) KORUNUR. Onceki surumde tamamen
+    # atiliyordu; derin-dusunen modellerde (glm-5.3) bu, uretimin en
+    # degerli kismi. DUNUSME + SONUC AYRI AYRI ERISILEBILIR olmali.
+    thinking: str = ""
+
+    # Saglayicinin bildirdigi bitis nedeni ('stop' | 'length' | ...).
+    # 'length' = token butcesi doldu -> cikti KIRPILMIS olabilir; iz dosyasinda
+    # "kisitmadan aktarildi" diyen bir bolum bunu ayirt edemiyorsa yaniltir.
+    finish_reason: str | None = None
 
     @property
     def ok(self) -> bool:
         return self.status in (ParseStatus.OK, ParseStatus.OK_AFTER_CLEAN)
+
+    @property
+    def content(self) -> str:
+        """Nihai (dusunmesiz) cikti metni.
+
+        `cleaned` govdeyi (think + fence soyulmus) tutar. DUNUSME AYRI
+        BIRILDIYSA govdeye DUSMEK YOKTUR: ham metne dusen bir `content`,
+        dusunmeyi tekrar icine katmis olur (bu, canli kosuda Part 1
+        ciktisinin `<think>` etiketiyle baslamasiyla belirlendi).
+        Dusunme hicbir zaman ayrilmadiysa hicbir temizleme yapilmamis
+        olabilir; o durumda ham metne dusulur.
+
+        Kacak tarayicisi YALNIZCA bu alana bakabilir — `thinking` ASLA
+        taranmaz.
+        """
+        if self.thinking:
+            return self.cleaned or ""
+        return self.cleaned or self.raw
+
+    @property
+    def has_thinking(self) -> bool:
+        return bool(self.thinking.strip())
 
     @property
     def needs_retry(self) -> bool:
@@ -216,15 +316,21 @@ def extract(raw: str, schema: dict | None = None,
 
     Donus
         Extracted  — status + data + error + notes
+
+        `thinking` alaninda ic dusunme KORUNUR; `content` ozelligi ise
+        dusunmesiz nihai metni verir. Serbest matematik (duz metin) uretimi
+        icin status PARSE_ERROR olabilir — bu bir HATA DEGILDIR: `content`
+        doludur ve tam metin korunur (bkz. ReasoningContent spec).
     """
     notes: list[str] = []
     if not raw or not raw.strip():
         return Extracted(ParseStatus.EMPTY, raw=raw or "",
+                         finish_reason=done_reason,
                          error="bos cikti", notes=["EMPTY"])
 
-    body, had_think = strip_think(raw)
+    thinking, body, had_think = split_think(raw)
     if had_think:
-        notes.append("think soyuldu")
+        notes.append("think ayrildi (korundu)")
 
     body, had_fence = strip_fence(body)
     if had_fence:
@@ -234,6 +340,7 @@ def extract(raw: str, schema: dict | None = None,
     start = body.find("{")
     if start < 0:
         return Extracted(ParseStatus.PARSE_ERROR, raw=raw, cleaned=body,
+                         thinking=thinking, finish_reason=done_reason,
                          error="JSON nesnesi bulunamadi",
                          notes=notes + ["obje yok"])
 
@@ -266,7 +373,8 @@ def extract(raw: str, schema: dict | None = None,
         truncated = done_reason == "length" or len(body) >= 4000
         return Extracted(
             ParseStatus.TRUNCATED if truncated else ParseStatus.PARSE_ERROR,
-            raw=raw, cleaned=body,
+            raw=raw, cleaned=body, thinking=thinking,
+            finish_reason=done_reason,
             error="acik kalan { (kapanis yok)",
             notes=notes + (["butce doldu"] if truncated else ["kapanis eksik"]))
 
@@ -274,17 +382,23 @@ def extract(raw: str, schema: dict | None = None,
     data = parse_lenient(json_text)
     if isinstance(data, ParseFailure):
         return Extracted(ParseStatus.PARSE_ERROR, raw=raw, cleaned=body,
+                         thinking=thinking, finish_reason=done_reason,
                          error=f"JSON parse: {data.reason}", notes=notes)
 
     status = ParseStatus.OK_AFTER_CLEAN if (had_think or had_fence) else ParseStatus.OK
 
     if schema:
-        from .schema import validate  # gec import: dongusel bagimlilik yok
-        errors = validate(data, schema)
+        from .schema import SchemaWarning, validate  # gec import: dongusel bagimlilik yok
+        warns = SchemaWarning()
+        errors = validate(data, schema, warn=warns)
+        if warns:
+            notes.extend(f"sema uyarisi: {w}" for w in warns)
         if errors:
             return Extracted(ParseStatus.SCHEMA_INVALID, data=data, raw=raw,
-                             cleaned=body,
+                             cleaned=body, thinking=thinking,
+                             finish_reason=done_reason,
                              error="; ".join(errors[:4]),
                              notes=notes + ["sema tutmadi"])
 
-    return Extracted(status, data=data, raw=raw, cleaned=body, notes=notes)
+    return Extracted(status, data=data, raw=raw, cleaned=body,
+                     thinking=thinking, finish_reason=done_reason, notes=notes)

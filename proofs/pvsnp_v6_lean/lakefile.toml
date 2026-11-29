@@ -1,0 +1,19 @@
+name = "PvsNP"
+defaultTargets = ["Statement", "PvsNP"]
+
+[leanOptions]
+autoImplicit = false
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.34.1"
+
+[[lean_lib]]
+name = "Statement"
+
+[[lean_lib]]
+name = "PvsNP"
+
+[[lean_lib]]
+name = "Challenge"

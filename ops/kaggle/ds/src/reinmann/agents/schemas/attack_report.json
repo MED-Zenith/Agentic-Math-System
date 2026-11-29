@@ -1,0 +1,91 @@
+{
+  "$schema_dialect": "minimal (src/reinmann/core/schema.py)",
+  "$source": "tools/make_schemas.py — elle yazilmadi",
+  "type": "object",
+  "required": [
+    "type",
+    "target_id",
+    "status",
+    "findings"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "attack_report"
+      ]
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "GAP_FOUND",
+        "NO_DEFECT_IN_SCOPE"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "classes_attempted",
+        "steps_examined"
+      ],
+      "properties": {
+        "classes_attempted": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "steps_examined": {
+          "type": "integer"
+        },
+        "boundary_cases_tested": {
+          "type": "integer"
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "step",
+          "problem",
+          "required_condition",
+          "severity"
+        ],
+        "properties": {
+          "step": {
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "required_condition": {
+            "type": "string"
+          },
+          "counterexample": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "FATAL"
+            ]
+          }
+        }
+      }
+    },
+    "recommended_revision": {
+      "type": "string"
+    }
+  }
+}

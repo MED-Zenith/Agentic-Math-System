@@ -1,55 +1,50 @@
-"""
-agents/registry.py — tum rol ajanlarini tek noktadan kaydeder.
+"""agents/registry.py — Rol kimliginden ajan ornegine.
 
-Yeni rol eklemek = 1) klasor + agent.py  2) roles.yaml'a satir.
-Rol sozlesmesi koda GOMULMEZ; JSON/YAML'dan okunur.
+On bir anayasal rol (spec/roles.json) burada tek noktadan somutlastirilir:
+  R:ORCHESTRATOR, R:REPORTER, R:RESEARCHER, R:HYPOTHESIS_GENERATOR,
+  R:SKEPTIC, R:MATHEMATICIAN, R:ADVERSARY, R:EXPERIMENTALIST,
+  R:VERIFIER, R:PROOF_ENGINEER, R:LIBRARY_CURATOR.
 """
 from __future__ import annotations
 
-from pathlib import Path
+from .adversary.agent import Adversary
+from .base import Agent
+from .experimentalist.agent import Experimentalist
+from .hypothesis_generator.agent import HypothesisGenerator
+from .library_curator.agent import LibraryCurator
+from .mathematician.agent import Mathematician
+from .orchestrator.agent import Orchestrator
+from .proof_engineer.agent import ProofEngineer
+from .reporter.agent import Reporter
+from .researcher.agent import Researcher
+from .skeptic.agent import Skeptic
+from .verifier.agent import Verifier
 
-ROOT = Path(__file__).resolve().parents[1]      # src/reinmann
-ROLE_DIRS = ROOT / "agents"
-
-# 9 Temel Anayasal Rol (SYSTEM_BLUEPRINT.md)
-ROLES: dict[str, tuple[str, str]] = {
-    "R:ORCHESTRATOR": ("orchestrator", "Orchestrator"),
-    "R:REPORTER": ("reporter", "Reporter"),
-    "R:RESEARCHER": ("researcher", "Researcher"),
-    "R:HYPOTHESIS_GENERATOR": ("hypothesis_generator", "HypothesisGenerator"),
-    "R:SKEPTIC": ("skeptic", "Skeptic"),
-    "R:MATHEMATICIAN": ("mathematician", "Mathematician"),
-    "R:ADVERSARY": ("adversary", "Adversary"),
-    "R:EXPERIMENTALIST": ("experimentalist", "Experimentalist"),
-    "R:VERIFIER": ("verifier", "Verifier"),
+ROLES: dict[str, type[Agent] | None] = {
+    "R:ORCHESTRATOR": Orchestrator,
+    "R:REPORTER": Reporter,
+    "R:RESEARCHER": Researcher,
+    "R:HYPOTHESIS_GENERATOR": HypothesisGenerator,
+    "R:SKEPTIC": Skeptic,
+    "R:MATHEMATICIAN": Mathematician,
+    "R:ADVERSARY": Adversary,
+    "R:EXPERIMENTALIST": Experimentalist,
+    "R:VERIFIER": Verifier,
+    "R:PROOF_ENGINEER": ProofEngineer,
+    "R:LIBRARY_CURATOR": LibraryCurator,
 }
-
-_cache: dict[str, object] = {}
-
-
-def available() -> list[str]:
-    return sorted(ROLES)
-
-
-def build(role_id: str, **kwargs):
-    """Rol ajani ornegi kurar."""
-    if role_id in _cache and not kwargs:
-        return _cache[role_id]
-    if role_id not in ROLES:
-        raise KeyError(f"bilinmeyen rol: {role_id}\n"
-                       f"mevcut: {available()}")
-    pkg, cls = ROLES[role_id]
-    mod = __import__(f"reinmann.agents.{pkg}.agent", fromlist=[cls])
-    obj = getattr(mod, cls)(**kwargs)
-    if not kwargs:
-        _cache[role_id] = obj
-    return obj
 
 
 def implemented() -> list[str]:
-    """Gercekten yazilmis ajanlar (agent.py dosyasi olan)."""
-    out = []
-    for role, (pkg, _) in ROLES.items():
-        if (ROLE_DIRS / pkg / "agent.py").exists():
-            out.append(role)
-    return sorted(out)
+    return [r for r, cls in ROLES.items() if cls is not None]
+
+
+def build(role_id: str, **kwargs) -> Agent:
+    if role_id not in ROLES:
+        raise KeyError(f"bilinmeyen rol: {role_id!r}")
+    cls = ROLES[role_id]
+    if cls is None:
+        raise NotImplementedError(
+            f"{role_id} henuz somutlastirilmadi. "
+            f"Yazilmis olanlar: {implemented()}")
+    return cls(**kwargs)
